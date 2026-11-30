@@ -239,7 +239,7 @@ Unity 모바일 빌드에서 `UnityEngine.VideoModule`이 스트리핑(Stripping
 총 소요 시간: 약 157초 (2분 37초)
 
 [본 연구의 Frida Gadget 핫리로드 워크플로]
-TypeScript 수정 ➔ esbuild 컴파일 (0.3초) ➔ adb push mod.js (0.2초) ➔ 인앱 핫리로드 (0.1초)
+TypeScript 수정 ➔ frida-compile 번들링 (0.3초) ➔ adb push mod.js (0.2초) ➔ 인앱 핫리로드 (0.1초)
 총 소요 시간: 약 0.6초 (260배 이상의 생산성 향상)
 ```
 

@@ -4,6 +4,7 @@
 import "frida-il2cpp-bridge";
 import { guard, log } from "./log.js";
 import { probe } from "./probe.js";
+import type { ProbeResult } from "./probe.js";
 import { installConfig } from "./config.js";
 import { installCustomChart } from "./customChart.js";
 import { installCustomTag } from "./tag/index.js";
@@ -16,7 +17,6 @@ import { installHpText } from "./hpText.js";
 import { installAutoPlay } from "./autoplay.js";
 import { installAllPerfect } from "./allPerfect.js";
 import { installBga } from "./bga.js";
-import { installBgaProbe } from "./bgaProbe.js";
 import { installEngineSwap } from "./engineSwap.js";
 import { installVideoBga } from "./videoBga.js";
 import { installFever } from "./fever.js";
@@ -59,25 +59,34 @@ function whenIl2CppLoaded(start: () => void): void {
 whenIl2CppLoaded(() => Il2Cpp.perform(() => {
     log({ t: "il2cpp-ready", base: Il2Cpp.module.base.toString() });
     guard("engine-swap", installEngineSwap);   // 교체한 엔진이면 첫 프레임 전에 걸어야 한다
-    guard("safety", installSafety);
-    guard("probe", probe);
+    let probeResult: ProbeResult | null = null;
+    guard("probe", () => { probeResult = probe(); });
     guard("config", installConfig);
-    guard("custom-chart", installCustomChart);
-    guard("custom-tag", installCustomTag);
+    if (probeResult && (probeResult as ProbeResult).ok) {
+        guard("safety", installSafety);
+        guard("custom-chart", installCustomChart);
+        guard("custom-tag", installCustomTag);
+        guard("autoplay", installAutoPlay);
+        guard("all-perfect", installAllPerfect);
+        guard("fever", installFever);
+        guard("records", installRecords);
+    } else {
+        log({
+            t: "rva-gate-blocked",
+            reason: "Muse Dash 버전/RVA 불일치 — RVA 의존 훅을 건너뜁니다 (6.8.0 build 632 전용)",
+            results: (probeResult as ProbeResult | null)?.results ?? null
+        });
+    }
     guard("battle", installBattle);
     guard("ghost", installGhost);
     guard("hitpoints", installHitPoints);
     guard("progress", installProgress);
     guard("hp-text", installHpText);
-    guard("autoplay", installAutoPlay);
-    guard("all-perfect", installAllPerfect);
     guard("bga", installBga);
-    guard("bga-probe", installBgaProbe);
+    // 진단 전용 bgaProbe는 프로덕션에서 비활성화 (메뉴 매 프레임 GameObject.Find 방지)
     guard("video-bga", installVideoBga);   // 엔진 교체 APK에서만 동작 (VideoPlayer로 배경)
-    guard("fever", installFever);
     guard("christmas", installChristmas);
     guard("spine-skin", installSpineSkin);
-    guard("records", installRecords);
     guard("watchdog", installWatchdog);
     guard("perf", installPerf);
 }, "free"));

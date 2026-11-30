@@ -104,11 +104,7 @@ npm run build
 4. 빌드된 `mod.js`를 기기에 자동 배치
 
 > **📱 PC 없이 폰 단독으로 설치하고 싶다면?**  
-> Termux 터미널에서 다음 스크립트를 실행하면 무선 디버깅을 통해 폰 단독으로 추출·패치·설치까지 한 번에 완료됩니다:  
-> ```bash
-> bash install/install-termux.sh
-> ```
-> 상세한 작동 원리와 무선 디버깅 설정법은 [Termux 무인 설치 가이드 (docs/termux_install.md)](docs/termux_install.md)를 참고하세요.
+> Termux용 원클릭 자동 스크립트는 아직 배포되지 않았습니다. 대신 무선 디버깅(`adb pair` / `adb connect`)과 Termux 패키지(`openjdk-17`, `android-tools`, `xz-utils`, `curl`)를 사용한 **수동 설치 절차**를 [Termux 설치 가이드 (docs/termux_install.md)](docs/termux_install.md)에서 안내합니다.
 
 ### 3. 모드 소스 수정 후 빠른 업데이트
 TypeScript 코드를 수정한 뒤에는 APK를 재설치할 필요 없이 `mod.js`만 밀어 넣으면 즉시 갱신됩니다:
@@ -237,14 +233,14 @@ adb shell cat /sdcard/Android/data/com.prpr.musedash.mod/files/mod.log
 ```text
 mod/                 TypeScript 모드 소스 (npm run build → dist/mod.js)
   src/bms/           BMS 파서 및 #WAV 규격 분석
-  src/hwa/           곡 폴더 탐색 및 info.txt 파서
+  src/hwa/           곡 폴더 탐색, info.txt 파서, 난이도별 채보, 비서 앱 동기화
   src/chart/         노트 주입 엔진
   src/config.ts      전역 설정 파일(config.txt) 관리 및 핫리로드
   src/autoplay.ts    오토플레이 로직
   src/allPerfect.ts  올퍼펙트 판정 승격 및 황금 배너 연출
   src/videoBga.ts    Unity VideoPlayer BGA (엔진 교체 APK에서만, 노트 뒤 배경)
   src/engineSwap.ts  엔진 교체 APK의 빈 C# 콜백 건너뛰기 가드
-  src/bgaProbe.ts    BGA 가능성 진단 로그 (읽기만)
+  src/bgaProbe.ts    BGA 가능성 진단 도구 (프로덕션 비활성화)
   src/bga.ts         MediaPlayer 오버레이 BGA (꺼 둠)
   src/fever.ts       피버 충전 제어
   src/battle/        보스 스왑(boss), 씬·타이머(scene), offset·노트 싱크(sync), 정확도(accuracy)
@@ -252,20 +248,32 @@ mod/                 TypeScript 모드 소스 (npm run build → dist/mod.js)
   src/hitpoints.ts   판정 과녁 고리 씬 복원기
   src/progress.ts    진행바 동기화
   src/hpText.ts      체력바 글자 "made in 화영왕" (커스텀 곡)
+  src/records.ts     커스텀 곡 최고 기록 저장·표시 (files/record/)
   src/safety.ts      온라인 차단 및 세이브 안전장치
   src/christmas.ts   크리스마스 배경·보스 (곡 옵션, 강제크리스마스)
   src/spine/         커스텀 Spine 스킨 (캐릭터·노트: 파일 검사, 에셋 만들기, 훅)
   src/tag/           '실험 모드' 태그·가상 앨범·가상 곡·커버
   src/audio/         커스텀 곡 미리듣기·본곡 오디오 클립 (OGG 길이, 클립 조립)
+  src/cacheRestore.ts  patch OBB tar 캐시 무인 복원
+  src/probe.ts       빌드별 RVA 일치 여부 검증 (버전 가드)
+  src/frame.ts       매 프레임 콜백 (UnityGameManager.LoopUpdate)
+  src/perf.ts        프레임 히치·오디오 디코드 렉 계측
+  src/watchdog.ts    프레임 멈춤 감시 및 스레드 백트레이스 덤프
+  src/log.ts         mod.log 기록, feature guard, NativeCallback GC 고정
+  src/native.ts      Decimal, libc stat/readdir, 고정 Il2Cpp 문자열, µs 시계
   src/il2cpp.ts      IL2CPP 클래스 찾기 등 공용 헬퍼
-install/             PC용 원클릭 자동 설치 스크립트
+install/             PC용 원클릭 자동 설치 스크립트 (install.bat, install.ps1)
 gadget/              Frida Gadget 설정 (Script 모드)
 docs/                상세 분석 및 문서
-  modder_guide_frida_gadget.md  왜 Frida Gadget이 안드로이드 IL2CPP 모딩의 핵심인가? (모더 가이드)
-  paper_video_module_transplant.md  스트리핑된 비디오 모듈 이식 (엔진 교체 + C# 래퍼 없는 VideoPlayer)
-  ARCHITECTURE.md    내부 후킹 RVA 및 메모리 레이아웃
-  BUILD_CLONE.md     수동 복제본 빌드 절차
-  termux_install.md  Termux를 활용한 폰 단독 무인 설치 분석
+  ARCHITECTURE.md                  내부 후킹 RVA 및 메모리 레이아웃
+  BUILD_CLONE.md                   수동 복제본 빌드 절차
+  termux_install.md                Termux를 활용한 폰 단독 수동 설치 안내
+  modder_guide_frida_gadget.md     왜 Frida Gadget이 안드로이드 IL2CPP 모딩의 핵심인가?
+  modder_cookbook_step_by_step.md  안드로이드 Unity IL2CPP 모딩 실전 쿡북
+  modder_study_roadmap_cs_to_ts.md C# 모더를 위한 TypeScript·Frida 학습 로드맵
+  paper_frida_gadget_android_modding.md  Frida Gadget 인앱 런타임 인젝션 아키텍처 백서
+  paper_video_module_transplant.md       스트리핑된 비디오 모듈 이식 (엔진 교체 + VideoPlayer)
+CHANGELOG.md         버전별 변경 내역
 ```
 
 ---

@@ -12,6 +12,12 @@ const MARKER = ".from_assistant";
 
 interface RemoteFile { path: string; size: number; }
 
+function isSafeRelPath(p: string | null | undefined): p is string {
+    if (!p || p.startsWith("/") || p.includes("\\")) return false;
+    const segs = p.split("/");
+    return segs.length >= 1 && segs.every(s => s !== "" && s !== "." && s !== "..");
+}
+
 function fileUri(path: string): string {
     return `${AUTHORITY}/file/${path.split("/").map(encodeURIComponent).join("/")}`;
 }
@@ -56,7 +62,12 @@ export function pullFromAssistant(destRoot: string): void {
             const pathCol = cursor.getColumnIndexOrThrow("path");
             const sizeCol = cursor.getColumnIndexOrThrow("size");
             while (cursor.moveToNext()) {
-                remote.push({ path: cursor.getString(pathCol), size: Number(cursor.getLong(sizeCol)) });
+                const p = cursor.getString(pathCol);
+                if (!isSafeRelPath(p)) {
+                    log({ t: "assistant-sync-skip-unsafe", path: p ?? null });
+                    continue;
+                }
+                remote.push({ path: p, size: Number(cursor.getLong(sizeCol)) });
             }
         } finally {
             cursor.close();
@@ -72,18 +83,26 @@ export function pullFromAssistant(destRoot: string): void {
             if (regularFileSize(`${destRoot}/${f.path}`) === f.size) continue;
             const local = JFile.$new(`${destRoot}/${f.path}`);
             try {
-                local.getParentFile().mkdirs();
+                local.getParentFile()?.mkdirs();
                 const input = resolver.openInputStream(Uri.parse(fileUri(f.path)));
-                const output = FileOutputStream.$new(local, false);
+                if (input === null) {
+                    failed++;
+                    log({ t: "assistant-sync-error", path: f.path, error: "openInputStream returned null" });
+                    continue;
+                }
                 try {
-                    for (;;) {
-                        const n = input.read(buffer);
-                        if (n <= 0) break;
-                        output.write(buffer, 0, n);
+                    const output = FileOutputStream.$new(local, false);
+                    try {
+                        for (;;) {
+                            const n = input.read(buffer);
+                            if (n <= 0) break;
+                            output.write(buffer, 0, n);
+                        }
+                    } finally {
+                        output.close();
                     }
                 } finally {
                     input.close();
-                    output.close();
                 }
                 copied++;
             } catch (e) {
@@ -92,7 +111,11 @@ export function pullFromAssistant(destRoot: string): void {
             }
         }
         for (const folder of folders) {
-            JFile.$new(`${destRoot}/${folder}/${MARKER}`).createNewFile();
+            try {
+                JFile.$new(`${destRoot}/${folder}/${MARKER}`).createNewFile();
+            } catch (e) {
+                log({ t: "assistant-marker-error", folder, error: `${e}` });
+            }
         }
 
         let removed = 0;

@@ -159,25 +159,6 @@ export function parseBms(text: string, sourcePath: string | null = null): BmsCha
     return chart;
 }
 
-export function calculateTime(tick: number, bpmChanges: BpmChange[]): number {
-    if (!bpmChanges || bpmChanges.length === 0) return tick * 4 * (60 / 120);
-    let time = 0;
-    let currentTick = 0;
-    let currentBpm = bpmChanges[0].bpm <= 0 ? 120 : bpmChanges[0].bpm;
-    for (const change of bpmChanges) {
-        if (change.tick <= currentTick) {
-            currentBpm = change.bpm > 0 ? change.bpm : currentBpm;
-            continue;
-        }
-        if (change.tick > tick) break;
-        time += (change.tick - currentTick) * 4 * (60 / currentBpm);
-        currentTick = change.tick;
-        currentBpm = change.bpm > 0 ? change.bpm : currentBpm;
-    }
-    if (tick > currentTick) time += (tick - currentTick) * 4 * (60 / currentBpm);
-    return time;
-}
-
 function addBpmReferenceChanges(evt: RawMeasureEvent, defs: Map<string, number>, out: BpmChange[]): void {
     const width = 2;
     const cellCount = getCellCount(evt.data, width);
@@ -214,6 +195,7 @@ function detectWavCellWidth(metadata: Map<string, string>): number {
     for (const key of metadata.keys()) {
         if (!key.startsWith("WAV")) continue;
         const raw = key.substring(3);
+        if (!/^[0-9A-Z]{2,4}$/.test(raw)) continue;
         if (raw.length > width) width = raw.length;
     }
     return width;

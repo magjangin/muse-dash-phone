@@ -70,7 +70,12 @@ export function createAudioApi() {
             .invoke(Il2Cpp.string(path), enumValue("System.IO.FileMode", "Open"), enumValue("System.IO.FileAccess", "Read"),
                 enumValue("System.IO.FileShare", "Read"), 262144);
         const vorbis = vorbisClass.alloc();
-        vorbis.method(".ctor").overload("System.IO.Stream").invoke(stream);
+        try {
+            vorbis.method(".ctor").overload("System.IO.Stream").invoke(stream);
+        } catch (e) {
+            try { stream.tryMethod("Dispose", 0)?.invoke(); } catch (_) { /* 무시 */ }
+            throw e;
+        }
         return vorbis;
     };
     /** VorbisWaveReader → 첫 스트림 디코더의 PacketReader. */
@@ -134,26 +139,35 @@ export function createAudioApi() {
     const backgroundDecode = (path: string, name: string): Il2Cpp.Object | null => {
         const samples = oggTotalSamples(path);
         if (samples <= 0) return null;
-        const { reader, channels, rate } = buildReader(openVorbis(path), samples);
-        const clip = createPlain.invoke(Il2Cpp.string(name), samples, channels, rate, false);
-        if (!clip || clip.isNull()) return null;
-        const ai = audioInstance.alloc();
-        ai.method(".ctor").invoke();
-        ai.field<Il2Cpp.Object>("audioClip").value = clip;
-        ai.field<Il2Cpp.Object>("reader").value = reader;
-        ai.field<number>("samplesCount").value = samples * channels;
-        manager.method("SetAudioClipLoadType", 2).invoke(clip, loadTypeDecompress);
-        manager.method("SetAudioClipLoadState", 2).invoke(clip, loadStateLoading);
-        const queue = manager.field<Il2Cpp.Object>("deferredLoadQueue").value;
-        monitor.method("Enter", 1).invoke(queue);
+        const vorbis = openVorbis(path);
         try {
-            queue.method("Enqueue", 1).invoke(ai);
-        } finally {
-            monitor.method("Exit", 1).invoke(queue);
+            const { reader, channels, rate } = buildReader(vorbis, samples);
+            const clip = createPlain.invoke(Il2Cpp.string(name), samples, channels, rate, false);
+            if (!clip || clip.isNull()) {
+                try { vorbis.tryMethod("Dispose", 0)?.invoke(); } catch (_) { /* 무시 */ }
+                return null;
+            }
+            const ai = audioInstance.alloc();
+            ai.method(".ctor").invoke();
+            ai.field<Il2Cpp.Object>("audioClip").value = clip;
+            ai.field<Il2Cpp.Object>("reader").value = reader;
+            ai.field<number>("samplesCount").value = samples * channels;
+            manager.method("SetAudioClipLoadType", 2).invoke(clip, loadTypeDecompress);
+            manager.method("SetAudioClipLoadState", 2).invoke(clip, loadStateLoading);
+            const queue = manager.field<Il2Cpp.Object>("deferredLoadQueue").value;
+            monitor.method("Enter", 1).invoke(queue);
+            try {
+                queue.method("Enqueue", 1).invoke(ai);
+            } finally {
+                monitor.method("Exit", 1).invoke(queue);
+            }
+            manager.method("RunDeferredLoaderThread", 0).invoke();
+            manager.method("EnsureInstanceExists", 0).invoke();
+            return pin(clip);
+        } catch (e) {
+            try { vorbis.tryMethod("Dispose", 0)?.invoke(); } catch (_) { /* 무시 */ }
+            throw e;
         }
-        manager.method("RunDeferredLoaderThread", 0).invoke();
-        manager.method("EnsureInstanceExists", 0).invoke();
-        return pin(clip);
     };
 
     const preparation = gameImage().tryClass("PnlPreparation");

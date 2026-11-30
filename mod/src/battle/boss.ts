@@ -1,5 +1,5 @@
 // 보스: 시작 보스를 BMS 첫 in 보스로, 교체 보스 미리 생성, swap 키 실행, 씬 전환 보스 교체 막기 (battle.ts에서 분리, 2026-11-13).
-import { guard, log } from "../log.js";
+import { guard, keepCallback, log } from "../log.js";
 import { pinnedString, readIl2CppString } from "../native.js";
 import { gameClass } from "../il2cpp.js";
 import { battleSong, currentCustomSong } from "../customChart.js";
@@ -110,11 +110,15 @@ export function installBoss(): void {
     // 씬 전환 시 보스 교체 방지: 커스텀 곡일 때는 배경만 바뀌고 현재 보스를 끄거나 교체하지 않음 (PC Boss_SceneBossChange_Patch)
     const sceneBossChange = Boss.method("SceneBossChange", 1).virtualAddress;
     const sceneBossChangeOriginal = new NativeFunction(sceneBossChange, "void", ["pointer", "int", "pointer"]);
-    Interceptor.replace(sceneBossChange, new NativeCallback((self: NativePointer, idx: number, method: NativePointer) => {
-        if (battleSong() && !dynamicSwap) {
-            log({ t: "boss-scene-change-skip", idx });
-            return;
+    Interceptor.replace(sceneBossChange, keepCallback(new NativeCallback((self: NativePointer, idx: number, method: NativePointer) => {
+        try {
+            if (battleSong() && !dynamicSwap) {
+                log({ t: "boss-scene-change-skip", idx });
+                return;
+            }
+        } catch (e) {
+            log({ t: "boss-scene-change-error", error: `${e}` });
         }
         sceneBossChangeOriginal(self, idx, method);
-    }, "void", ["pointer", "int", "pointer"]));
+    }, "void", ["pointer", "int", "pointer"])));
 }

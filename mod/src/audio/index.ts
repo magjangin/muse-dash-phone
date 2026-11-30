@@ -22,6 +22,8 @@
 import { log } from "../log.js";
 import { onFrame } from "../frame.js";
 import { perfMark } from "../perf.js";
+import { gameClass } from "../il2cpp.js";
+import { songForUid } from "../hwa/library.js";
 import type { HwaSong } from "../hwa/library.js";
 import { oggTotalSamples } from "./ogg.js";
 import { AUDIO_LOADED, AUDIO_LOADING, createAudioApi } from "./clips.js";
@@ -30,6 +32,7 @@ export interface CustomAudio {
     /** 곡 목록에 들어왔을 때: 모든 곡의 미리듣기 리더를 백그라운드로 미리 훑는다(한 번만). */
     warmAll(songs: HwaSong[]): void;
     preview(song: HwaSong): Il2Cpp.Object | null;
+    clearPreview(): void;
     music(song: HwaSong): Il2Cpp.Object | null;
 }
 
@@ -40,31 +43,49 @@ export function installCustomAudio(): CustomAudio {
     // 미리 훑기(warm-up): 곡 목록 커버를 처음 그릴 때 곡마다 리더를 열고(메인 스레드, 프레임당 하나),
     // ReadAllPages를 관리 스레드에서 돌린다. 미리듣기를 고를 땐 다 훑은 리더로 클립만 만든다.
     // 아직 훑는 중인 곡은 그 리더를 건드리지 않고(스레드가 같은 스트림을 읽는 중) 새 리더를 열어 메인 스레드에서 훑는다(예전 비용).
-    type Warm = { song: HwaSong; samples: number; vorbis: Il2Cpp.Object; thread: Il2Cpp.Object; started: number; done: boolean };
+    type Warm = {
+        song: HwaSong; samples: number; vorbis: Il2Cpp.Object; thread: Il2Cpp.Object;
+        vorbisPin: Il2Cpp.GCHandle | null; threadPin: Il2Cpp.GCHandle | null;
+        started: number; done: boolean;
+    };
     const warm = new Map<string, Warm>();
     const warmQueue: HwaSong[] = [];
     let warmRunning: Warm | null = null;
     let warmStartedAll = false;
-    const keep: Il2Cpp.GCHandle[] = [];
+    const disposeQuietly = (o: Il2Cpp.Object | null) => {
+        try { o?.tryMethod("Dispose", 0)?.invoke(); } catch (_) { /* 무시 */ }
+    };
     const startWarm = (song: HwaSong): void => {
         const samples = song.musicPath ? oggTotalSamples(song.musicPath) : -1;
         if (samples <= 0) return;   // granule을 못 읽는 파일은 미리듣기 때 Manager 경로로
         const vorbis = openVorbis(song.musicPath!);
-        const packets = packetReaderOf(vorbis);
-        const start = threadStartClass.alloc();
-        threadStartCtor(start.handle, packets.handle, readAllPages.handle, NULL);
-        const thread = threadClass.alloc();
-        thread.method(".ctor").overload("System.Threading.ThreadStart").invoke(start);
-        thread.method("set_IsBackground", 1).invoke(true);
-        for (const o of [vorbis, thread]) keep.push(o.ref(true));
-        thread.method("Start", 0).invoke();
-        warmRunning = { song, samples, vorbis, thread, started: Date.now(), done: false };
-        warm.set(song.virtualUid, warmRunning);
+        let vorbisPin: Il2Cpp.GCHandle | null = null;
+        let threadPin: Il2Cpp.GCHandle | null = null;
+        try {
+            const packets = packetReaderOf(vorbis);
+            const start = threadStartClass.alloc();
+            threadStartCtor(start.handle, packets.handle, readAllPages.handle, NULL);
+            const thread = threadClass.alloc();
+            thread.method(".ctor").overload("System.Threading.ThreadStart").invoke(start);
+            thread.method("set_IsBackground", 1).invoke(true);
+            vorbisPin = vorbis.ref(true);
+            threadPin = thread.ref(true);
+            thread.method("Start", 0).invoke();
+            warmRunning = { song, samples, vorbis, thread, vorbisPin, threadPin, started: Date.now(), done: false };
+            warm.set(song.virtualUid, warmRunning);
+        } catch (e) {
+            try { threadPin?.free(); } catch (_) { /* 무시 */ }
+            try { vorbisPin?.free(); } catch (_) { /* 무시 */ }
+            disposeQuietly(vorbis);
+            log({ t: "preview-warm-error", uid: song.virtualUid, error: `${e}` });
+        }
     };
     onFrame("preview-warm", () => {
         if (warmRunning) {
             if (warmRunning.thread.method<boolean>("get_IsAlive").invoke()) return;
             warmRunning.done = true;
+            try { warmRunning.threadPin?.free(); } catch (_) { /* 무시 */ }
+            warmRunning.threadPin = null;
             log({ t: "preview-warm", uid: warmRunning.song.virtualUid, ms: Date.now() - warmRunning.started });
             warmRunning = null;
         }
@@ -122,7 +143,14 @@ export function installCustomAudio(): CustomAudio {
         Interceptor.attach(preparation.method("OnEnable", 0).virtualAddress, {
             onLeave() {
                 try {
-                    if (lastPreview) predecode(lastPreview, "preparation");
+                    const uid = gameClass("Assets.Scripts.Database.DataHelper")
+                        .tryMethod<Il2Cpp.String>("get_selectedMusicUid")?.invoke()?.content ?? null;
+                    if (uid && !songForUid(uid)) {
+                        lastPreview = null;
+                        return;
+                    }
+                    const target = (uid ? songForUid(uid) : null) ?? lastPreview;
+                    if (target) predecode(target, "preparation");
                 } catch (e) {
                     log({ t: "predecode-error", error: `${e}` });
                 }
@@ -132,6 +160,9 @@ export function installCustomAudio(): CustomAudio {
 
     return {
         warmAll,
+        clearPreview() {
+            lastPreview = null;
+        },
         preview(song) {
             lastPreview = song;
             let clip = previews.get(song.virtualUid) ?? null;
@@ -144,12 +175,25 @@ export function installCustomAudio(): CustomAudio {
                 if (w?.done) {
                     how = "warm";
                     clip = streamingClip(w.vorbis, w.samples, `hwa_preview_${song.virtualUid}`);
+                    try { w.vorbisPin?.free(); } catch (_) { /* 무시 */ }
+                    w.vorbisPin = null;
+                    warm.delete(song.virtualUid);
+                    if (!clip) disposeQuietly(w.vorbis);
                 } else {
                     // 큐에서 빼고(이미 훑는 중이면 그 스레드는 그대로 두고) 새 리더를 열어 여기서 훑는다.
                     const i = warmQueue.indexOf(song);
                     if (i >= 0) warmQueue.splice(i, 1);
                     const samples = oggTotalSamples(song.musicPath!);
-                    if (samples > 0) clip = streamingClip(openVorbis(song.musicPath!), samples, `hwa_preview_${song.virtualUid}`);
+                    if (samples > 0) {
+                        const vorbis = openVorbis(song.musicPath!);
+                        try {
+                            clip = streamingClip(vorbis, samples, `hwa_preview_${song.virtualUid}`);
+                        } catch (e) {
+                            disposeQuietly(vorbis);
+                            throw e;
+                        }
+                        if (!clip) disposeQuietly(vorbis);
+                    }
                 }
             } catch (e) {
                 log({ t: "preview-stream-error", uid: song.virtualUid, how, error: `${e}` });

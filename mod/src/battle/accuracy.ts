@@ -1,5 +1,5 @@
 // 커스텀 곡 정확도 (battle.ts에서 분리, 2026-11-13).
-import { log } from "../log.js";
+import { keepCallback, log } from "../log.js";
 import { gameClass } from "../il2cpp.js";
 import { battleSong } from "../customChart.js";
 import { lastCounts } from "../chart/inject.js";
@@ -30,11 +30,17 @@ export function installAccuracy(): void {
         const addr = Target.method(name, 0).virtualAddress;
         const original = new NativeFunction(addr, "float", ["pointer", "pointer"]);
         let logged = false;
-        Interceptor.replace(addr, new NativeCallback((self: NativePointer, method: NativePointer) => {
-            if (!battleSong()) return original(self, method) as number;
-            const value = calc(self, withItems);
-            if (!logged) { logged = true; log({ t: "accuracy", name, value, original: original(self, method), counts: lastCounts }); }
-            return value;
-        }, "float", ["pointer", "pointer"]));
+        Interceptor.replace(addr, keepCallback(new NativeCallback((self: NativePointer, method: NativePointer) => {
+            try {
+                if (battleSong()) {
+                    const value = calc(self, withItems);
+                    if (!logged) { logged = true; log({ t: "accuracy", name, value, original: original(self, method), counts: lastCounts }); }
+                    return value;
+                }
+            } catch (e) {
+                log({ t: "accuracy-error", name, error: `${e}` });
+            }
+            return original(self, method) as number;
+        }, "float", ["pointer", "pointer"])));
     }
 }

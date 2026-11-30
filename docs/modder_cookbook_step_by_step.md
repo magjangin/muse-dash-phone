@@ -167,8 +167,8 @@ PC의 MelonLoader/Harmony 모드 코드를 `frida-il2cpp-bridge` 기반의 TypeS
 ```bash
 mkdir my-mod && cd my-mod
 npm init -y
-npm install frida-il2cpp-bridge
-npm install --save-dev typescript esbuild
+npm install frida-il2cpp-bridge frida-java-bridge
+npm install --save-dev frida-compile @types/frida-gum
 ```
 
 ---
@@ -298,7 +298,9 @@ Il2Cpp.perform(() => {
 
 **Android TypeScript (Frida Gadget):**
 ```typescript
-// Java 런타임 진입
+import Java from "frida-java-bridge";
+
+// Java 런타임 진입 (Frida 17+에서는 frida-java-bridge에서 Java를 import)
 Java.perform(() => {
     const Toast = Java.use("android.widget.Toast");
     const ActivityThread = Java.use("android.app.ActivityThread");
@@ -324,9 +326,9 @@ Java.perform(() => {
 ```json
 {
   "scripts": {
-    "build": "esbuild src/index.ts --bundle --outfile=build/mod.js",
-    "push": "npm run build && adb push build/mod.js /sdcard/Android/data/com.prpr.musedash.mod/files/mod.js",
-    "watch": "nodemon --watch src -e ts --exec \"npm run push\""
+    "build": "frida-compile src/index.ts -o dist/mod.js -c",
+    "push": "npm run build && adb push dist/mod.js /sdcard/Android/data/com.prpr.musedash.mod/files/mod.js",
+    "watch": "frida-compile src/index.ts -o dist/mod.js -w"
   }
 }
 ```

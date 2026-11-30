@@ -1,5 +1,5 @@
 // 씬: info.txt 씬 번호로 불러오기, 씬 전환은 배경만, 타이머 한도 늘리기 (battle.ts에서 분리, 2026-11-13).
-import { log } from "../log.js";
+import { keepCallback, log } from "../log.js";
 import { pinnedString, readDecimal, readIl2CppString, writeDecimal } from "../native.js";
 import { gameClass } from "../il2cpp.js";
 import { battleDuration, battleSong, currentCustomSong } from "../customChart.js";
@@ -8,8 +8,15 @@ import { battleDuration, battleSong, currentCustomSong } from "../customChart.js
 function replaceBool(method: Il2Cpp.Method, argTypes: string[], when: () => boolean): void {
     const addr = method.virtualAddress;
     const original: any = new NativeFunction(addr, "bool", argTypes as any);
-    const callback: any = (...args: any[]) => (when() ? 1 : (original(...args) ? 1 : 0));
-    Interceptor.replace(addr, new NativeCallback(callback, "bool", argTypes as any));
+    const callback: any = (...args: any[]) => {
+        try {
+            if (when()) return 1;
+        } catch (e) {
+            log({ t: "scene-bool-error", method: method.name, error: `${e}` });
+        }
+        return original(...args) ? 1 : 0;
+    };
+    Interceptor.replace(addr, keepCallback(new NativeCallback(callback, "bool", argTypes as any)));
 }
 
 export function installScene(): void {
@@ -37,10 +44,14 @@ export function installScene(): void {
     // 씬 전환 노트가 노트 프리팹을 바꾸지 못하게 (PC SceneChangeController_ChangeNote_Patch)
     const changeNote = gameClass("SceneChangeController").method("ChangeNote", 1).virtualAddress;
     const changeNoteOriginal = new NativeFunction(changeNote, "void", ["pointer", "int", "pointer"]);
-    Interceptor.replace(changeNote, new NativeCallback((self: NativePointer, sceneInfo: number, method: NativePointer) => {
-        if (battleSong()) return;
+    Interceptor.replace(changeNote, keepCallback(new NativeCallback((self: NativePointer, sceneInfo: number, method: NativePointer) => {
+        try {
+            if (battleSong()) return;
+        } catch (e) {
+            log({ t: "scene-change-note-error", error: `${e}` });
+        }
         changeNoteOriginal(self, sceneInfo, method);
-    }, "void", ["pointer", "int", "pointer"]));
+    }, "void", ["pointer", "int", "pointer"])));
 
     // 타이머: 숙주 곡보다 긴 커스텀 곡이 도중에 끝나지 않게 (PC GameMusicScene_InitTimer_Patch). Decimal 인자는 x1:x2.
     const scratch = Memory.alloc(16);

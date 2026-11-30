@@ -97,10 +97,12 @@ export function loadLibrary(): HwaSong[] {
     return songs;
 }
 
-/** info.txt를 다시 읽는다 (차트는 그대로). 실패하면 이전 값을 유지. */
+/** info.txt를 다시 읽고 폴더 내 파일 목록·난이도 채보 캐시도 새로고침한다. 실패하면 이전 값을 유지. */
 export function reloadManifest(song: HwaSong): void {
     try {
         song.manifest = parseManifest(readText(song.manifest.sourcePath), song.manifest.sourcePath);
+        song.fileNames = listDir(song.folder).filter(e => !e.isDir).map(e => e.name);
+        song.difficultyCharts.clear();
     } catch (e) {
         log({ t: "manifest-reload-error", song: song.name, error: `${e}` });
     }

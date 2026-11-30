@@ -17,6 +17,7 @@ const SCRIPTING_METHOD_INVOKE = 0x5dc8c0;          // scripting_method_invoke(Sc
 const PROLOGUE = "ff4301d1f80b00f9f75b02a9f55303a9";
 
 let cm: CModule | null = null;
+const pinnedMem: NativePointer[] = [];
 let swapped = false;
 
 /** 지금 프로세스가 교체한(자르지 않은) 엔진으로 돌고 있는지. */
@@ -48,6 +49,10 @@ export function installEngineSwap(): void {
     const slot = Memory.alloc(Process.pointerSize);   // 원본(트램펄린) 주소
     const skippedMem = Memory.alloc(4);
     const callerMem = Memory.alloc(Process.pointerSize);
+    slot.writePointer(NULL);
+    skippedMem.writeS32(0);
+    callerMem.writePointer(NULL);
+    pinnedMem.push(slot, skippedMem, callerMem);
     cm = new CModule(`
         typedef void * (*InvokeFn) (void * method, void * obj, void * args, void * exc, int convert);
         extern void * orig_slot;

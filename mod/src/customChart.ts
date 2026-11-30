@@ -15,8 +15,7 @@ import { gameClass } from "./il2cpp.js";
 
 const RVA = {
     SetRuntimeMusicData: 0x20D29D4,   // DBStageInfo.SetRuntimeMusicData(List<MusicData>) = this.musicList = data
-    get_delay: 0x20D2860,             // DBStageInfo.get_delay → Decimal (x0:x1로 반환)
-    LoadFromName: 0x1FDA3D4           // ResourcesManager.LoadFromName<T>(string) 공유 본체
+    get_delay: 0x20D2860              // DBStageInfo.get_delay → Decimal (x0:x1로 반환)
 };
 
 let activeSong: HwaSong | null = null;

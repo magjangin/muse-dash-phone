@@ -1,7 +1,7 @@
 // 싱크: info.txt offset 덮기·음악/게임 시계 표본, 늦게 스폰된 노트 애니메이션 보정 (battle.ts에서 분리, 2026-11-13).
 import { log } from "../log.js";
 import { readDecimal, readIl2CppString } from "../native.js";
-import { gameClass } from "../il2cpp.js";
+import { gameClass, unityClass } from "../il2cpp.js";
 import { battleSong } from "../customChart.js";
 import { onFrame } from "../frame.js";
 
@@ -17,8 +17,21 @@ export function installOffset(): void {
     // info.txt offset은 그 뒤(일시정지 해제 등)에만 쓰인다. 같은 순서로 해야 PC에서 맞춘 delay가 같은 뜻이 된다.
     // (처음 이식본은 FixedMusicOffset **진입**에서 덮어 첫 위치 맞춤부터 바뀌었다.)
     const Stage = gameClass("FormulaBase.StageBattleComponent");
+    const dspMethod = (() => {
+        try {
+            const m = unityClass("UnityEngine.AudioModule", "UnityEngine.AudioSettings").tryMethod("GetDSPBufferSize", 2);
+            return m ? new NativeFunction(m.virtualAddress, "void", ["pointer", "pointer", "pointer"]) : null;
+        } catch (_) {
+            return null;
+        }
+    })();
     let logged = 0;
     let bgm: NativePointer | null = null;
+    let stage: Il2Cpp.Object | null = null;
+    let samples = 0, nextAt = 0;
+    const resetCached = () => { bgm = null; stage = null; samples = 0; };
+    Interceptor.attach(Stage.method("End").virtualAddress, { onEnter: resetCached });
+    Interceptor.attach(Stage.method("Exit", 3).virtualAddress, { onEnter: resetCached });
     const apply = (self: NativePointer, where: string) => {
         const off = battleSong()?.manifest.offset;
         if (off == null) return;
@@ -39,18 +52,26 @@ export function installOffset(): void {
             if (logged > 6) return;
             try {
                 const clip = new Il2Cpp.Object(bgm!).method<Il2Cpp.Object>("get_clip").invoke();
-                // 기기 오디오 버퍼 지연 (출력 지연의 일부): bufferLength × numBuffers / outputSampleRate
-                const lenNum = Memory.alloc(8);
-                new NativeFunction(Il2Cpp.module.base.add(0x433CE8C), "void", ["pointer", "pointer", "pointer"])(lenNum, lenNum.add(4), NULL);
-                // outputSampleRate 게터는 스트리핑됨 → 48kHz로 가정해 대략값만
-                log({ t: "bgm-clip", frequency: clip.method<number>("get_frequency").invoke(), length: clip.method<number>("get_length").invoke(),
-                    dspBuffer: lenNum.readS32(), dspBuffers: lenNum.add(4).readS32(),
-                    dspLatencyMsAt48k: Math.round(lenNum.readS32() * lenNum.add(4).readS32() / 48000 * 1000) });
+                const info: Record<string, unknown> = {
+                    t: "bgm-clip",
+                    frequency: clip.method<number>("get_frequency").invoke(),
+                    length: clip.method<number>("get_length").invoke()
+                };
+                if (dspMethod) {
+                    // 기기 오디오 버퍼 지연 (출력 지연의 일부): bufferLength × numBuffers / outputSampleRate (48kHz 가정)
+                    const lenNum = Memory.alloc(8);
+                    dspMethod(lenNum, lenNum.add(4), NULL);
+                    const dspBuffer = lenNum.readS32();
+                    const dspBuffers = lenNum.add(4).readS32();
+                    info.dspBuffer = dspBuffer;
+                    info.dspBuffers = dspBuffers;
+                    info.dspLatencyMsAt48k = Math.round(dspBuffer * dspBuffers / 48000 * 1000);
+                }
+                log(info);
             } catch (e) { log({ t: "bgm-clip-error", error: `${e}` }); }
         }
     });
     // 음악 위치 vs 게임 시계 (5초마다 3번): 차이 = delay − offset 이어야 정상
-    let samples = 0, nextAt = 0, stage: Il2Cpp.Object | null = null;
     onFrame("sync-sample", () => {
         if (!battleSong() || !bgm || samples >= 3) return;
         const now = Date.now();
@@ -70,6 +91,9 @@ export function installNoteSync(): void {
     const Spine = gameClass("SpineActionController");
     const Stage = gameClass("FormulaBase.StageBattleComponent");
     let stage: Il2Cpp.Object | null = null;
+    const resetStage = () => { stage = null; };
+    Interceptor.attach(Stage.method("End").virtualAddress, { onEnter: resetStage });
+    Interceptor.attach(Stage.method("Exit", 3).virtualAddress, { onEnter: resetStage });
     Interceptor.attach(Spine.method("PlayByKey", 2).virtualAddress, {
         onEnter(args) { (this as any).self = args[0]; (this as any).key = args[1]; },
         onLeave() {

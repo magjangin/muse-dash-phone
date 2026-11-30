@@ -9,7 +9,20 @@ const EXPECT: [string, string, number][] = [
     ["FormulaBase.StageBattleComponent", "GetMusicDataFromStageInfo", 0x1D64890]
 ];
 
-export function probe(): void {
+export interface ProbeEntry {
+    cls: string;
+    method: string;
+    expect: string;
+    got: string | null;
+    ok: boolean;
+}
+
+export interface ProbeResult {
+    ok: boolean;
+    results: ProbeEntry[];
+}
+
+export function probe(): ProbeResult {
     const image = gameImage();
     const results = EXPECT.map(([cls, method, rva]) => {
         const k = image.tryClass(cls);
@@ -17,5 +30,7 @@ export function probe(): void {
         const got = m ? m.relativeVirtualAddress.toInt32() : null;
         return { cls, method, expect: `0x${rva.toString(16)}`, got: got === null ? null : `0x${got.toString(16)}`, ok: got === rva };
     });
-    log({ t: "probe", unity: Il2Cpp.unityVersion, results });
+    const ok = results.every(r => r.ok);
+    log({ t: "probe", unity: Il2Cpp.unityVersion, ok, results });
+    return { ok, results };
 }

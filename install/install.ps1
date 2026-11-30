@@ -60,10 +60,27 @@ function Info([string]$message) { Write-Host "   $message" }
 function Warn([string]$message) { Write-Host "   [주의] $message" -ForegroundColor Yellow }
 function Fail([string]$message) { throw $message }
 
+function Format-SafeArgs([string[]]$arguments) {
+    $masked = [Collections.Generic.List[string]]::new()
+    $redactNext = $false
+    foreach ($arg in $arguments) {
+        if ($redactNext) {
+            $masked.Add("***")
+            $redactNext = $false
+        } elseif ($arg -eq "--ksPass" -or $arg -eq "--ksKeyPass") {
+            $masked.Add($arg)
+            $redactNext = $true
+        } else {
+            $masked.Add($arg)
+        }
+    }
+    return $masked -join " "
+}
+
 # 네이티브 명령을 실행하고 실패하면 멈춘다. 출력은 그대로 화면에 보인다.
 function Run([string]$exe, [string[]]$arguments) {
     & $exe @arguments
-    if ($LASTEXITCODE -ne 0) { Fail "명령 실패 (종료 코드 $LASTEXITCODE): $exe $($arguments -join ' ')" }
+    if ($LASTEXITCODE -ne 0) { Fail "명령 실패 (종료 코드 $LASTEXITCODE): $exe $(Format-SafeArgs $arguments)" }
 }
 
 # 표준 출력·오류를 한 문자열로 받는다. PS 5.1은 2>&1을 Stop 모드에서 예외로 바꾸므로 잠시 Continue로.
@@ -189,7 +206,8 @@ function Edit-Smali([string]$decoded) {
     while ($i -lt $lines.Count) {
         $t = $lines[$i].Trim()
         if ($t -like ".annotation*") {
-            while ($lines[$i].Trim() -ne ".end annotation") { $i++ }
+            while ($i -lt $lines.Count -and $lines[$i].Trim() -ne ".end annotation") { $i++ }
+            if ($i -ge $lines.Count) { Fail "onCreate의 .annotation 블록이 닫히지 않았습니다." }
         } elseif (-not ($t -eq "" -or $t -like ".param*" -or $t -eq ".end param")) {
             break
         }

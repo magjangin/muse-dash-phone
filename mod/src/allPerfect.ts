@@ -103,7 +103,7 @@ function showAllPerfectBannerOnComp(comp: Il2Cpp.Object): void {
 
     // CustomAPText GameObject 신규 생성
     const GameObject = Il2Cpp.domain.assembly("UnityEngine.CoreModule").image.class("UnityEngine.GameObject");
-    const apGo = GameObject.new();
+    const apGo = GameObject.alloc();
     apGo.method(".ctor", 1).invoke(Il2Cpp.string("CustomAPText"));
 
     const apTf = apGo.method<Il2Cpp.Object>("get_transform").invoke();
@@ -169,7 +169,7 @@ export function installAllPerfect(): void {
     Interceptor.attach(base.add(RVA.TouchResult), {
         onEnter(args) {
             if (!forcePerfectEnabled) return;
-            const res = args[2].toUInt32();
+            const res = args[2].toUInt32() & 0xFF;
             if (res === 1 || res === 2 || res === 3) {
                 args[2] = ptr(4); // Prefect (게임 원본 표기)
             }

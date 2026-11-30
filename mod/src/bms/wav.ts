@@ -181,7 +181,7 @@ function applyFallbackNoteType(info: BmsWavInfo, lower: string, name: string, ty
 function applyBossTargetFromName(info: BmsWavInfo, name: string): void {
     const boss = /([0-9]{4}_boss)/i.exec(name);
     if (boss) info.bossName = boss[1].toLowerCase();
-    const scene = /(?:scene|sc|s)([0-9]{1,2})/i.exec(name);
+    const scene = /(?:^|[^a-z0-9])(?:scene|sc|s)[_-]?([0-9]{1,2})(?=$|[^0-9])/i.exec(name);
     if (scene) info.bossScene = parseInt(scene[1], 10);
     if (!info.bossName && info.uid && info.uid.length >= 2) info.bossName = info.uid.substr(0, 2) + "01_boss";
     if (info.bossScene < 0 && info.uid && info.uid.length >= 2) {

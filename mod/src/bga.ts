@@ -325,6 +325,10 @@ function syncTick(): void {
 }
 
 export function installBga(): void {
+    if (!BGA_PLAYBACK) {
+        log({ t: "bga-disabled-init" });
+        return;
+    }
     const Stage = gameClass("FormulaBase.StageBattleComponent");
     const AudioManager = gameClass("Assets.Scripts.PeroTools.Managers.AudioManager");
     let src: NativePointer | null = null;

@@ -101,11 +101,21 @@ export function listDir(path: string): DirEntry[] {
 const statNative = new NativeFunction(libc.getExportByName("stat"), "int", ["pointer", "pointer"]);
 const statBuf = Memory.alloc(256);
 
-/** 일반 파일 크기(바이트). 없거나 폴더면 -1. bionic arm64 struct stat: st_mode @16, st_size @48. */
+/** 일반 파일 크기(바이트). 없거나 폴더면 -1. bionic arm64 struct stat: st_mode @16, st_size @48, st_mtim @88. */
 export function regularFileSize(path: string): number {
     if ((statNative(Memory.allocUtf8String(path), statBuf) as number) !== 0) return -1;
     if ((statBuf.add(16).readU32() & 0o170000) !== 0o100000) return -1;
     return statBuf.add(48).readS64().toNumber();
+}
+
+/** 일반 파일의 (크기:mtime초:mtime나노초) 문자열. 없거나 폴더면 null. */
+export function fileStamp(path: string): string | null {
+    if ((statNative(Memory.allocUtf8String(path), statBuf) as number) !== 0) return null;
+    if ((statBuf.add(16).readU32() & 0o170000) !== 0o100000) return null;
+    const size = statBuf.add(48).readS64().toString();
+    const sec = statBuf.add(88).readS64().toString();
+    const nsec = statBuf.add(96).readS64().toString();
+    return `${size}:${sec}:${nsec}`;
 }
 
 export function fileExists(path: string): boolean {

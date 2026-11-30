@@ -19,7 +19,7 @@ import { log } from "./log.js";
 import { battleSerial, battleSong } from "./customChart.js";
 import { onFrame } from "./frame.js";
 import { findClass, gameClass, makeVector2, unityClass } from "./il2cpp.js";
-import { nowUs } from "./native.js";
+import { nowUs, regularFileSize } from "./native.js";
 import { perfMark } from "./perf.js";
 import { isFullEngine } from "./engineSwap.js";
 import { currentConfig } from "./config.js";
@@ -39,8 +39,11 @@ let findType: NativeFunction<NativePointer, [NativePointerValue, number]> | null
 let addComponent: NativeFunction<NativePointer, [NativePointerValue, NativePointerValue, NativePointerValue, NativePointerValue]> | null = null;
 
 interface State {
-    serial: number; wrapper: Il2Cpp.Object; handle: Il2Cpp.GCHandle; createdAt: number; camera2d: Il2Cpp.Object;
-    prepared: boolean; shown: boolean; started: boolean; playing: boolean; speed: number; feverHidden: number;
+    serial: number; wrapper: Il2Cpp.Object; handle: Il2Cpp.GCHandle; go: Il2Cpp.Object;
+    rt: Il2Cpp.Object | null; canvasGo: Il2Cpp.Object | null; imageGo: Il2Cpp.Object | null;
+    hiddenBg: Il2Cpp.Object[];
+    createdAt: number; camera2d: Il2Cpp.Object;
+    prepared: boolean; prepareTimedOut: boolean; shown: boolean; started: boolean; playing: boolean; speed: number; feverHidden: number;
     cooldownUntil: number; nextSync: number; length: number; diag: number; nextDiag: number;
     stats: { since: number; n: number; sum: number; max: number; seeks: number; costMax: number };
 }
@@ -105,9 +108,9 @@ function enumOf(cls: Il2Cpp.Class, value: number): Il2Cpp.ValueType {
     return v;
 }
 
-function zeroVector3(): Il2Cpp.ValueType {
+function vector3Of(x: number, y: number, z: number): Il2Cpp.ValueType {
     const v = core("UnityEngine.Vector3").alloc().unbox();
-    v.field("x").value = 0; v.field("y").value = 0; v.field("z").value = 0;
+    v.field("x").value = x; v.field("y").value = y; v.field("z").value = z;
     return v;
 }
 
@@ -134,6 +137,11 @@ function sceneBackground(): Il2Cpp.Object[] {
 
 function create(path: string): void {
     const t0 = nowUs();
+    const cleanPath = path.trim().replace(/\\/g, "/");
+    if (!cleanPath || (!cleanPath.includes("://") && regularFileSize(cleanPath) <= 0)) {
+        log({ t: "vbga-error", error: "video file not found", path: cleanPath });
+        return;
+    }
     const GameObject = core("UnityEngine.GameObject");
     const cameraGo = GameObject.method<Il2Cpp.Object>("Find", 1).invoke(Il2Cpp.string("Camera_2D"));
     if (!cameraGo || cameraGo.isNull()) { log({ t: "vbga-error", error: "Camera_2D not found" }); return; }
@@ -141,21 +149,32 @@ function create(path: string): void {
     if (!camera2d || camera2d.isNull()) { log({ t: "vbga-error", error: "Camera_2D has no Camera" }); return; }
 
     const go = newGameObject("hwa_bga");
+    const destroy = core("UnityEngine.Object").method("Destroy", 1);
     const nativeGo = go.field<NativePointer>("m_CachedPtr").value;
     const type = findType!(Memory.allocUtf8String("VideoPlayer"), 0);
-    if (type.isNull()) { log({ t: "vbga-error", error: "type VideoPlayer not found" }); return; }
+    if (type.isNull()) {
+        try { destroy.invoke(go); } catch (_) { /* 무시 */ }
+        log({ t: "vbga-error", error: "type VideoPlayer not found" });
+        return;
+    }
     const comp = addComponent!(nativeGo, type, NULL, NULL);
-    if (comp.isNull()) { log({ t: "vbga-error", error: "AddComponentUnchecked returned null" }); return; }
+    if (comp.isNull()) {
+        try { destroy.invoke(go); } catch (_) { /* 무시 */ }
+        log({ t: "vbga-error", error: "AddComponentUnchecked returned null" });
+        return;
+    }
 
     const wrapper = core("UnityEngine.Behaviour").alloc();          // 생성자 없이 (m_CachedPtr만 쓴다)
     wrapper.field<NativePointer>("m_CachedPtr").value = comp;
     const handle = wrapper.ref(true);
-    st = { serial: battleSerial(), wrapper, handle, createdAt: Date.now(), camera2d, prepared: false, shown: false, started: false, playing: false, feverHidden: 0,
+    st = { serial: battleSerial(), wrapper, handle, go, rt: null, canvasGo: null, imageGo: null, hiddenBg: [],
+        createdAt: Date.now(), camera2d, prepared: false, prepareTimedOut: false, shown: false, started: false, playing: false, feverHidden: 0,
         speed: 1, cooldownUntil: 0, nextSync: 0, length: 0, diag: 0, nextDiag: 0, stats: { since: 0, n: 0, sum: 0, max: 0, seeks: 0, costMax: 0 } };
 
+    const url = cleanPath.startsWith("file://") ? cleanPath.slice(7) : cleanPath;
     call("set_playOnAwake", 0);
     call("set_source", SOURCE_URL);
-    call("set_url", Il2Cpp.string(path).handle);
+    call("set_url", Il2Cpp.string(url).handle);
     call("set_renderMode", RENDER_TEXTURE);
     call("set_aspectRatio", ASPECT_STRETCH);          // RenderTexture를 영상 크기로 만드니 늘리기 = 그대로, 화면 비는 RawImage uvRect로 맞춘다
     call("set_audioOutputMode", AUDIO_NONE);
@@ -163,7 +182,7 @@ function create(path: string): void {
     call("set_skipOnDrop", 1);
     call("set_waitForFirstFrame", 1);
     call("Prepare");
-    log({ t: "vbga-created", path, type: type.toString(), component: comp.toString(), ms: Math.round((nowUs() - t0) / 1000) });
+    log({ t: "vbga-created", path: cleanPath, type: type.toString(), component: comp.toString(), ms: Math.round((nowUs() - t0) / 1000) });
 }
 
 /** 영상 크기의 RenderTexture를 만들어 VideoPlayer 출력으로 걸고, Camera_2D 캔버스(sortingOrder −100)의 전체 화면 RawImage에 띄운다. */
@@ -172,12 +191,14 @@ function attachDisplay(width: number, height: number): object {
     const rt = RenderTexture.alloc();
     rt.method(".ctor").overload("System.Int32", "System.Int32", "System.Int32").invoke(width, height, 0);
     rt.method("Create").invoke();
+    st!.rt = rt;
     call("set_targetTexture", rt.handle);
 
     const ui = (n: string) => unityClass("UnityEngine.UIModule", n);
     const GameObject = core("UnityEngine.GameObject");
     const Canvas = ui("UnityEngine.Canvas");
     const canvasGo = newGameObject("hwa_bga_canvas");
+    st!.canvasGo = canvasGo;
     const canvas = bound<Il2Cpp.Object>(GameObject, "AddComponent", ["System.Type"], canvasGo).invoke(Canvas.type.object);
     canvas.method("set_renderMode").invoke(enumOf(Canvas.method("get_renderMode").returnType.class, 1));   // ScreenSpaceCamera
     canvas.method("set_worldCamera").invoke(st!.camera2d);
@@ -188,6 +209,7 @@ function attachDisplay(width: number, height: number): object {
 
     const RawImage = unityClass("UnityEngine.UI", "UnityEngine.UI.RawImage");
     const imageGo = newGameObject("hwa_bga_image");
+    st!.imageGo = imageGo;
     const image = bound<Il2Cpp.Object>(GameObject, "AddComponent", ["System.Type"], imageGo).invoke(RawImage.type.object);
     const rect = imageGo.method<Il2Cpp.Object>("get_transform").invoke();   // RawImage가 RectTransform으로 바꿔 놓음
     rect.method("SetParent").overload("UnityEngine.Transform", "System.Boolean").invoke(canvasGo.method<Il2Cpp.Object>("get_transform").invoke(), false);
@@ -214,11 +236,28 @@ function attachDisplay(width: number, height: number): object {
 
 function release(why: string): void {
     if (!st) return;
-    try { if (api) call("Stop"); } catch (e) { /* 이미 사라짐 */ }
-    try { st.wrapper.field<NativePointer>("m_CachedPtr").value = NULL; } catch (e) { /* 무시 */ }
-    try { st.handle.free(); } catch (e) { /* 무시 */ }
-    log({ t: "vbga-stopped", why, serial: st.serial });
+    const cur = st;
     st = null;
+    try { if (api) api["Stop"](cur.wrapper.handle); } catch (e) { /* 이미 사라짐 */ }
+    try { if (api) api["set_targetTexture"](cur.wrapper.handle, NULL); } catch (e) { /* 무시 */ }
+    const destroy = core("UnityEngine.Object").method("Destroy", 1);
+    if (cur.rt) {
+        try { cur.rt.tryMethod("Release", 0)?.invoke(); } catch (e) { /* 무시 */ }
+        try { destroy.invoke(cur.rt); } catch (e) { /* 무시 */ }
+    }
+    for (const obj of [cur.imageGo, cur.canvasGo, cur.go]) {
+        if (!obj) continue;
+        try { destroy.invoke(obj); } catch (e) { /* 무시 */ }
+    }
+    if (why === "disabled" && cur.hiddenBg.length > 0) {
+        const one = vector3Of(1, 1, 1);
+        for (const bg of cur.hiddenBg) {
+            try { bg.method<Il2Cpp.Object>("get_transform").invoke().method("set_localScale").invoke(one); } catch (_) { /* 무시 */ }
+        }
+    }
+    try { cur.wrapper.field<NativePointer>("m_CachedPtr").value = NULL; } catch (e) { /* 무시 */ }
+    try { cur.handle.free(); } catch (e) { /* 무시 */ }
+    log({ t: "vbga-stopped", why, serial: cur.serial });
 }
 
 export function installVideoBga(): void {
@@ -276,7 +315,10 @@ export function installVideoBga(): void {
         const serial = battleSerial();
         if (st && st.serial !== serial) release("new-battle");
         const song = battleSong();
-        if (!song || !song.videoPath || song.manifest.cinema === false || currentConfig.enableCinema === false) return;
+        if (!song || !song.videoPath || song.manifest.cinema === false || currentConfig.enableCinema === false) {
+            if (st) release("disabled");
+            return;
+        }
 
         // 배틀 씬이 올라온 첫 프레임에 만든다 (hitpoints·bgaProbe와 같은 기준)
         if (!st && triedSerial !== serial) {
@@ -293,8 +335,12 @@ export function installVideoBga(): void {
         const t0 = nowUs();
 
         if (!st.prepared) {
+            if (st.prepareTimedOut) return;
             if (!call("get_isPrepared")) {
-                if (now - st.createdAt > 20000 && st.stats.since === 0) { st.stats.since = -1; log({ t: "vbga-error", error: "not prepared after 20s" }); }
+                if (now - st.createdAt > 20000) {
+                    st.prepareTimedOut = true;
+                    log({ t: "vbga-error", error: "not prepared after 20s" });
+                }
                 return;
             }
             st.prepared = true;
@@ -309,7 +355,9 @@ export function installVideoBga(): void {
             const d1 = nowUs();
             const bg = typeof display === "string" ? [] : sceneBackground();   // 화면 연결이 실패하면 원래 배경을 남긴다
             // SetActive(false)는 렌더러 332개에 OnDisable이 돌아 614 ms가 걸렸다(2026-11-21 실측) → 루트 크기만 0으로(트랜스폼 하나).
-            for (const go of bg) go.method<Il2Cpp.Object>("get_transform").invoke().method("set_localScale").invoke(zeroVector3());
+            const zero = vector3Of(0, 0, 0);
+            for (const go of bg) go.method<Il2Cpp.Object>("get_transform").invoke().method("set_localScale").invoke(zero);
+            st.hiddenBg = bg;
             st.shown = typeof display !== "string";
             log({ t: "vbga-display", display, displayMs: Math.round((d1 - h0) / 1000),
                 hidden: bg.map(g => g.method<Il2Cpp.String>("get_name").invoke().content), hideMs: Math.round((nowUs() - d1) / 1000),

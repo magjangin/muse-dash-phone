@@ -4,7 +4,7 @@
 // 파일 나눔(2026-11-13): virtual.ts(가상 곡·앨범), icon.ts(태그 아이콘), sprite.ts(커버), 여기(태그 등록·훅).
 import { perfMark } from "../perf.js";
 import { installCustomAudio } from "../audio/index.js";
-import { guard, log } from "../log.js";
+import { guard, keepCallback, log } from "../log.js";
 import { pinnedString } from "../native.js";
 import { gameClass } from "../il2cpp.js";
 import { TAG_INDEX, TAG_UID, allSongs } from "../hwa/library.js";
@@ -110,33 +110,49 @@ export function installCustomTag(): void {
     // (원본을 부른 뒤 반환만 바꾸면, 원본이 던진 예외가 Frida 프레임을 못 넘어가 abort된다.)
     const getLocalAddr = cls("Assets.Scripts.Database.MusicInfo").method("GetLocal").virtualAddress;
     const getLocalOriginal = new NativeFunction(getLocalAddr, "pointer", ["pointer", "int", "pointer"]);
-    Interceptor.replace(getLocalAddr, new NativeCallback((self: NativePointer, language: number, method: NativePointer) => {
-        const local = localByClone.get(self.toString());
-        if (local) return local.handle;
+    Interceptor.replace(getLocalAddr, keepCallback(new NativeCallback((self: NativePointer, language: number, method: NativePointer) => {
+        try {
+            const local = localByClone.get(self.toString());
+            if (local) return local.handle;
+        } catch (e) {
+            log({ t: "tag-hook-error", where: "GetLocal", error: `${e}` });
+        }
         return getLocalOriginal(self, language, method) as NativePointer;
-    }, "pointer", ["pointer", "int", "pointer"]));
+    }, "pointer", ["pointer", "int", "pointer"])));
     // 제목: 고유 행 번호(100000+)면 원본을 부르지 않고 우리 LocalALBUMInfo를 준다. 나머지는 원본 그대로.
     const byIndexAddr = cls("Assets.Scripts.Database.DBConfigLocalALBUM").method("GetLocalAlbumInfoByIndex").virtualAddress;
     const byIndexOriginal = new NativeFunction(byIndexAddr, "pointer", ["pointer", "int", "pointer"]);
-    Interceptor.replace(byIndexAddr, new NativeCallback((self: NativePointer, index: number, method: NativePointer) => {
-        const local = index >= VIRTUAL_LIST_INDEX_BASE ? localByListIndex.get(index) : undefined;
-        if (local) return local.handle;
+    Interceptor.replace(byIndexAddr, keepCallback(new NativeCallback((self: NativePointer, index: number, method: NativePointer) => {
+        try {
+            const local = index >= VIRTUAL_LIST_INDEX_BASE ? localByListIndex.get(index) : undefined;
+            if (local) return local.handle;
+        } catch (e) {
+            log({ t: "tag-hook-error", where: "GetLocalAlbumInfoByIndex", error: `${e}` });
+        }
         return byIndexOriginal(self, index, method) as NativePointer;
-    }, "pointer", ["pointer", "int", "pointer"]));
+    }, "pointer", ["pointer", "int", "pointer"])));
 
     // 앨범 라벨: 가상 곡이면 가상 앨범을, 가상 앨범 행 번호면 "실험 앨범"을 (원본은 안 부름).
     const byMusicAddr = cls("Assets.Scripts.Database.DBConfigAlbums").method("GetAlbumInfoByMusicInfo", 1).virtualAddress;
     const byMusicOriginal = new NativeFunction(byMusicAddr, "pointer", ["pointer", "pointer", "pointer"]);
-    Interceptor.replace(byMusicAddr, new NativeCallback((self: NativePointer, info: NativePointer, method: NativePointer) => {
-        if (virtualAlbum && virtualClones.has(info.toString())) return virtualAlbum.handle;
+    Interceptor.replace(byMusicAddr, keepCallback(new NativeCallback((self: NativePointer, info: NativePointer, method: NativePointer) => {
+        try {
+            if (virtualAlbum && virtualClones.has(info.toString())) return virtualAlbum.handle;
+        } catch (e) {
+            log({ t: "tag-hook-error", where: "GetAlbumInfoByMusicInfo", error: `${e}` });
+        }
         return byMusicOriginal(self, info, method) as NativePointer;
-    }, "pointer", ["pointer", "pointer", "pointer"]));
+    }, "pointer", ["pointer", "pointer", "pointer"])));
     const albumTitleAddr = cls("Assets.Scripts.Database.DBConfigLocalAlbums").method("GetLocalTitleByIndex", 1).virtualAddress;
     const albumTitleOriginal = new NativeFunction(albumTitleAddr, "pointer", ["pointer", "int", "pointer"]);
-    Interceptor.replace(albumTitleAddr, new NativeCallback((self: NativePointer, index: number, method: NativePointer) => {
-        if (index === VIRTUAL_ALBUM_LIST_INDEX) return pinnedString(ALBUM_TITLE);
+    Interceptor.replace(albumTitleAddr, keepCallback(new NativeCallback((self: NativePointer, index: number, method: NativePointer) => {
+        try {
+            if (index === VIRTUAL_ALBUM_LIST_INDEX) return pinnedString(ALBUM_TITLE);
+        } catch (e) {
+            log({ t: "tag-hook-error", where: "GetLocalTitleByIndex", error: `${e}` });
+        }
         return albumTitleOriginal(self, index, method) as NativePointer;
-    }, "pointer", ["pointer", "int", "pointer"]));
+    }, "pointer", ["pointer", "int", "pointer"])));
 
     // 커버·음악·미리듣기: 가상 키로 요청되면 원본엔 숙주 에셋 이름을 넘기고, 끝나면 곡 폴더 파일로 만든 것으로 바꾼다.
     // 본곡은 StageBattleComponent.PlayMusic / AudioManager.LoadBgm 호출 깊이 또는 hostMusicNames로도 잡아,
@@ -160,9 +176,12 @@ export function installCustomTag(): void {
             if (req) {
                 (this as any).asset = name;
                 args[1] = pinnedString(req.hostName);
-            } else if (battleBgmDepth > 0 || name.endsWith("_music") || hostMusicNames.has(name)) {
-                const song = currentCustomSong();
-                if (song?.musicPath) (this as any).music = { name, song };
+            } else {
+                if (name.endsWith("_demo")) audio.clearPreview();
+                if (battleBgmDepth > 0 || name.endsWith("_music") || hostMusicNames.has(name)) {
+                    const song = currentCustomSong();
+                    if (song?.musicPath) (this as any).music = { name, song };
+                }
             }
         },
         onLeave(ret) {

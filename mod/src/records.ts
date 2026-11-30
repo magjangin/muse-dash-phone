@@ -94,8 +94,14 @@ function recordPath(song: HwaSong, difficulty: number): string {
 function loadRecord(song: HwaSong, difficulty: number): PlayRecord | null {
     const path = recordPath(song, difficulty);
     if (!fileExists(path)) return null;
-    const record = JSON.parse(File.readAllText(path)) as PlayRecord;
-    if (record.chartFingerprint !== fingerprint(chartForDifficulty(song, difficulty))) return null;
+    let record: PlayRecord;
+    try {
+        record = JSON.parse(File.readAllText(path)) as PlayRecord;
+    } catch (e) {
+        log({ t: "record-parse-error", path, error: `${e}` });
+        return null;
+    }
+    if (!record || record.chartFingerprint !== fingerprint(chartForDifficulty(song, difficulty))) return null;
     if (!(record.playCount > 0)) record.playCount = 1;
     return record;
 }
@@ -122,7 +128,8 @@ function saveRecord(song: HwaSong, difficulty: number, next: PlayRecord): PlayRe
     // 덮어쓰기 전 원본을 한 번 .bak으로 남기고(PC KeepBackupBeforeOverwrite), 임시 파일을 거쳐 바꾼다(쓰다 죽어도 옛 기록 유지).
     if (fileExists(path) && !fileExists(`${path}.bak`)) File.writeAllBytes(`${path}.bak`, File.readAllBytes(path));
     File.writeAllText(`${path}.tmp`, `${JSON.stringify(merged, null, 2)}\n`);
-    rename(Memory.allocUtf8String(`${path}.tmp`), Memory.allocUtf8String(path));
+    const rc = rename(Memory.allocUtf8String(`${path}.tmp`), Memory.allocUtf8String(path)) as number;
+    if (rc !== 0) log({ t: "record-rename-error", path, rc });
     return merged;
 }
 
@@ -174,7 +181,9 @@ function showVictoryBest(victory: NativePointer): void {
     saveVictory();
     const controls = victory.add(PV.curControls).readPointer();
     if (controls.isNull()) return;
-    const score = gameClass("Assets.Scripts.GameCore.HostComponent.TaskStageTarget").method<Il2Cpp.Object>("get_instance").invoke().handle.add(TST.score).readS32();
+    const target = gameClass("Assets.Scripts.GameCore.HostComponent.TaskStageTarget").method<Il2Cpp.Object>("get_instance").invoke();
+    if (!target || target.isNull()) return;
+    const score = target.handle.add(TST.score).readS32();
     setText(controls, PV.highScoreTxt, `${saved.best ?? 0}`);
     const newBest = controls.add(PV.newBest).readPointer();
     if (!newBest.isNull()) new Il2Cpp.Object(newBest).method("SetActive").invoke(saved.best !== saved.previousBest && score === saved.best);
@@ -189,6 +198,7 @@ function setText(panel: NativePointer, offset: number, text: string): void {
 /** 게임의 등급 문자열. TaskStageTarget.GetCustomStageEvalute(정확도, FC) → KeyValuePair<string,int>의 key. */
 function grade(record: PlayRecord): string | null {
     const target = gameClass("Assets.Scripts.GameCore.HostComponent.TaskStageTarget").method<Il2Cpp.Object>("get_instance").invoke();
+    if (!target || target.isNull()) return null;
     const key = target.method<Il2Cpp.ValueType>("GetCustomStageEvalute").invoke(record.accuracy, record.isFullCombo).field<Il2Cpp.String>("key").value;
     return key && !key.isNull() ? key.content : null;
 }

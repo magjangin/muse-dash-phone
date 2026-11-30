@@ -3,7 +3,7 @@
 //       2순위 <앱 files>/save custom key/config.txt
 // 지원 항목: 오토플레이, 강제퍼펙트, 피버충전금지, 시네마, 고스트노트보이기, 강제크리스마스
 import { MOD_DIR, log, guard } from "./log.js";
-import { readText, fileExists, makeDir } from "./native.js";
+import { readText, fileExists, fileStamp, makeDir } from "./native.js";
 import { setGlobalAutoPlay } from "./autoplay.js";
 import { setForcePerfect } from "./allPerfect.js";
 import { setGlobalBlockFever } from "./fever.js";
@@ -77,19 +77,6 @@ const DEFAULT_CONFIG_TEXT = `# =================================================
 스파인스킨=true
 `;
 
-function getActiveConfigPath(): string {
-    try {
-        if (fileExists(PUBLIC_CONFIG_PATH)) {
-            // 권한 체크: 실제로 읽을 수 있는지 확인
-            readText(PUBLIC_CONFIG_PATH);
-            return PUBLIC_CONFIG_PATH;
-        }
-    } catch (_) {
-        // Scoped Storage로 공용 폴더 접근 불가 시 앱 전용 폴더로 자동 폴백
-    }
-    return CONFIG_PATH;
-}
-
 function ensureConfigFile(): void {
     try {
         makeDir(CONFIG_DIR);
@@ -114,15 +101,40 @@ function parseBool(val: string, fallback: boolean): boolean {
 }
 
 let lastContent = "";
+let lastActivePath = "";
+let lastFileStamp = "";
+let deniedPublicStamp: string | null = null;
 let lastCheckTime = 0;
 
 export function reloadConfig(): void {
     guard("reload-config", () => {
-        const activePath = getActiveConfigPath();
-        if (!fileExists(activePath)) {
-            ensureConfigFile();
+        const publicStamp = fileStamp(PUBLIC_CONFIG_PATH);
+        let activePath = CONFIG_PATH;
+        let stamp: string | null = null;
+        let text: string | null = null;
+
+        if (publicStamp !== null && publicStamp !== deniedPublicStamp) {
+            if (lastActivePath === PUBLIC_CONFIG_PATH && publicStamp === lastFileStamp) return;
+            try {
+                text = readText(PUBLIC_CONFIG_PATH);
+                activePath = PUBLIC_CONFIG_PATH;
+                stamp = publicStamp;
+            } catch (_) {
+                // Scoped Storage로 공용 폴더 접근 불가 시 앱 전용 폴더로 자동 폴백 (같은 stamp에선 재시도 안 함)
+                deniedPublicStamp = publicStamp;
+            }
         }
-        const text = readText(activePath);
+
+        if (text === null) {
+            if (!fileExists(CONFIG_PATH)) ensureConfigFile();
+            stamp = fileStamp(CONFIG_PATH);
+            if (stamp === null) return;
+            if (lastActivePath === CONFIG_PATH && stamp === lastFileStamp) return;
+            text = readText(CONFIG_PATH);
+        }
+
+        lastActivePath = activePath;
+        lastFileStamp = stamp!;
         if (text === lastContent) return;
         lastContent = text;
 

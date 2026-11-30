@@ -2,7 +2,7 @@
 //  - StatisticsManager.UploadScore(SceneUploadResultData) 0x1ED32E8: 점수 업로드 차단
 //  - GameAccountSystem.Synchronize() 0x22F5D78: 클라우드 세이브 업로드 차단
 //  - DataManager.Save() 0x1E7D164: 저장 직전 인메모리 DB에서 모든 가상 데이터(1999-*, 1998-*) 정밀 제거(클렌징)
-import { log } from "./log.js";
+import { keepCallback, log } from "./log.js";
 import { VIRTUAL_PREFIX } from "./hwa/library.js";
 import { customBattleCount } from "./customChart.js";
 import { gameClass } from "./il2cpp.js";
@@ -24,9 +24,6 @@ function cleanSaveData(dm: Il2Cpp.Object): void {
         let totalRemovedFields = 0;
 
         // 1. 모든 컬렉션(Account, Task, IAP, StageAchievement 등) 필드 정밀 클렌징
-        const keysObj = datasDict.method<Il2Cpp.Object>("get_Keys").invoke();
-        const keysCount = keysObj.method<number>("get_Count").invoke();
-        
         // C# IEnumerable / ICollection 순회를 위해 리스트 복사나 인덱스 접근
         const uids = dm.method<Il2Cpp.Object>("GetUids").invoke();
         const n = uids.method<number>("get_Count").invoke();
@@ -37,23 +34,24 @@ function cleanSaveData(dm: Il2Cpp.Object): void {
             if (!subData || subData.isNull()) continue;
 
             try {
-                const getFields = subData.class.method<Il2Cpp.Object>("get_fields");
-                const fields = getFields ? getFields.invoke() : null;
+                const fields = subData.tryMethod<Il2Cpp.Object>("get_fields")?.invoke();
                 if (!fields || fields.isNull()) continue;
 
                 const fieldKeys = fields.method<Il2Cpp.Object>("get_Keys").invoke();
                 const count = fieldKeys.method<number>("get_Count").invoke();
                 if (count <= 0) continue;
 
-                // Dictionary.Keys는 순회 중 Remove하면 InvalidOperationException 발생하므로 배열로 추출
+                // Dictionary.Keys는 순회 중 Remove하면 InvalidOperationException 발생하므로 열거자로 키 목록만 먼저 수집
                 const toRemove: string[] = [];
-                const toArrayMethod = fieldKeys.class.method<Il2Cpp.Array<Il2Cpp.String>>("ToArray");
-                if (toArrayMethod) {
-                    const arr = toArrayMethod.invoke();
-                    for (let j = 0; j < arr.length; j++) {
-                        const k = arr.get(j).content ?? "";
+                const enumerator = fieldKeys.method<Il2Cpp.ValueType>("GetEnumerator").invoke();
+                try {
+                    while (enumerator.method<boolean>("MoveNext", 0).invoke()) {
+                        const cur = enumerator.method<Il2Cpp.String>("get_Current", 0).invoke();
+                        const k = cur && !cur.isNull() ? (cur.content ?? "") : "";
                         if (isVirtualKey(k)) toRemove.push(k);
                     }
+                } finally {
+                    enumerator.tryMethod("Dispose", 0)?.invoke();
                 }
 
                 for (const k of toRemove) {
@@ -157,9 +155,11 @@ export function installSafety(): void {
     const base = Il2Cpp.module.base;
     for (const [name, rva] of Object.entries(BLOCK)) {
         let count = 0;
-        Interceptor.replace(base.add(rva), new NativeCallback((self: NativePointer) => {
-            if (count++ < 3) log({ t: "blocked", name, count });
-        }, "void", ["pointer", "pointer", "pointer"]));
+        Interceptor.replace(base.add(rva), keepCallback(new NativeCallback((self: NativePointer) => {
+            try {
+                if (count++ < 3) log({ t: "blocked", name, count });
+            } catch (_) { /* 무시 */ }
+        }, "void", ["pointer", "pointer", "pointer"])));
     }
 
     // DataManager.Save() 직전에 가상 곡 세이브 오염 정밀 청소 실행

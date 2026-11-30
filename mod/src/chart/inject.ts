@@ -47,6 +47,7 @@ interface NoteRec {
 interface Template { bytes: NativePointer; type: number; pathway: number; effect: string | null; }
 
 let officialRowCache = new Map<string, NativePointer | null>();
+let pinnedArrayHandle: Il2Cpp.GCHandle | null = null;
 
 function officialRow(uid: string): NativePointer | null {
     if (officialRowCache.has(uid)) return officialRowCache.get(uid)!;
@@ -286,7 +287,9 @@ export function injectChart(list: NativePointer, song: HwaSong, musicDataClass: 
     notes = sortByShowTick(notes);
 
     const array = Il2Cpp.array(musicDataClass, notes.length);
-    array.object.ref(true);
+    const arrayHandle = array.object.ref(true);
+    pinnedArrayHandle?.free();
+    pinnedArrayHandle = arrayHandle;
     const data = array.handle.add(ARRAY_DATA);
     Memory.copy(data, anchor, elemSize);
     for (let i = 1; i < notes.length; i++) {
@@ -313,9 +316,13 @@ export function injectChart(list: NativePointer, song: HwaSong, musicDataClass: 
 }
 
 export function readListSample(list: NativePointer, count: number, elemSize: number): object[] {
-    const items = list.add(LIST_ITEMS).readPointer().add(ARRAY_DATA);
+    const itemsPtr = list.add(LIST_ITEMS).readPointer();
+    if (itemsPtr.isNull()) return [];
+    const size = Math.max(0, list.add(LIST_SIZE).readS32());
+    const n = Math.min(Math.max(0, count), size);
+    const items = itemsPtr.add(ARRAY_DATA);
     const out: object[] = [];
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < n; i++) {
         const p = items.add(i * elemSize);
         out.push({
             objId: p.add(MD.objId).readS16(), tick: readDecimal(p.add(MD.tick)), dt: readDecimal(p.add(MD.dt)),

@@ -46,3 +46,11 @@ export function guard(name: string, block: () => void): void {
         log({ t: "error", feature: name, error: `${e}`, stack: (e as Error).stack });
     }
 }
+
+const pinnedCallbacks: NativeCallback<any, any>[] = [];
+
+/** Interceptor.replace 등에 넘긴 NativeCallback이 GC로 해제되지 않게 모듈 수명 동안 고정한다. */
+export function keepCallback<T extends NativeCallback<any, any>>(cb: T): T {
+    pinnedCallbacks.push(cb);
+    return cb;
+}

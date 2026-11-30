@@ -3,12 +3,11 @@
 // AbstractFeverManager.AddFever(ref MusicData, int) (0x205D418)를 후킹하여
 // '피버충전금지' 설정 시 피버 게이지 충전을 차단합니다.
 import { log } from "./log.js";
-import { battleSong, currentCustomSong } from "./customChart.js";
+import { battleSong } from "./customChart.js";
 
 const RVA = {
     AddFeverInt: 0x205D4F0,       // AbstractFeverManager.AddFever(int value)
-    AddFeverData: 0x205D418,      // AbstractFeverManager.AddFever(ref MusicData md, int result)
-    InvokeFever: 0x205D644        // AbstractFeverManager.InvokeFever() -> bool
+    AddFeverData: 0x205D418       // AbstractFeverManager.AddFever(ref MusicData md, int result)
 };
 
 let globalBlockFever = false;
@@ -20,7 +19,7 @@ export function setGlobalBlockFever(block: boolean): void {
 
 export function shouldBlockFever(): boolean {
     if (globalBlockFever) return true;
-    const song = battleSong() || currentCustomSong();
+    const song = battleSong();
     if (song && song.manifest && song.manifest.blockFever === true) {
         return true;
     }

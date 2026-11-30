@@ -91,7 +91,7 @@ adb install out/musedash_mod_unsigned-aligned-signed.apk
 adb shell "mkdir -p /sdcard/Android/obb/com.prpr.musedash.mod && cp /sdcard/Android/obb/com.prpr.musedash/main.632.com.prpr.musedash.obb /sdcard/Android/obb/com.prpr.musedash.mod/main.632.com.prpr.musedash.mod.obb"
 ```
 
-이후 단계(모드 스크립트·곡 넣기)는 [README](../README.md#설치)를 보세요.
+이후 단계(모드 스크립트·곡 넣기)는 [README](../README.md#-설치-방법)를 보세요.
 
 ## 막혔던 것들
 

@@ -3,7 +3,7 @@
 // 배틀 시작 시 GlobalDataBase.get_dbSkill().SetAutoPlay(true)를 직접 호출하여
 // 커스텀 곡 info.txt의 '오토플레이 = 활성화' 또는 전역 오토 설정 시 자동으로 노트를 연주합니다.
 import { log, guard } from "./log.js";
-import { battleSong, currentCustomSong } from "./customChart.js";
+import { battleSong } from "./customChart.js";
 
 const RVA = {
     get_dbSkill: 0x1CAB018,       // Assets.Scripts.Database.GlobalDataBase.get_dbSkill() -> DBSkill
@@ -20,7 +20,7 @@ export function setGlobalAutoPlay(enable: boolean): void {
 
 export function shouldAutoPlay(): boolean {
     if (globalAutoPlay) return true;
-    const song = battleSong() || currentCustomSong();
+    const song = battleSong();
     if (song && song.manifest && song.manifest.autoPlay === true) {
         return true;
     }

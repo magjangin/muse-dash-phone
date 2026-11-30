@@ -1,12 +1,14 @@
-# Termux 환경 단독 설치 스크립트 가이드 및 아키텍처
+# Termux 환경 단독 설치 가이드 및 아키텍처
 
-> **목표**: PC(Windows) 연결 없이, 안드로이드 기기 단독 환경(Termux)에서 정품 Muse Dash APK를 추출하여 Frida Gadget 복제 모드 패키지(`com.prpr.musedash.mod`)를 빌드하고 설치·구성하는 스크립트 안내.
+> **목표**: PC(Windows) 연결 없이, 안드로이드 기기 단독 환경(Termux)에서 정품 Muse Dash APK를 추출하여 Frida Gadget 복제 모드 패키지(`com.prpr.musedash.mod`)를 빌드하고 설치·구성하는 방법 안내.
+
+> **참고:** 자동화 스크립트(`install/install-termux.sh`)는 아직 저장소에 포함되지 않았습니다. Termux에서 진행할 때는 아래 필수 도구와 무선 디버깅 절차를 바탕으로 [수동 복제본 빌드 절차(BUILD_CLONE.md)](BUILD_CLONE.md) 단계를 직접 실행하세요.
 
 ---
 
 ## 1. 개요
 
-Termux는 안드로이드 aarch64(ARM64) 네이티브 리눅스 환경과 Java 런타임(OpenJDK), 패키지 도구(`android-tools`)를 완벽히 지원하므로, PC용 PowerShell 원클릭 설치 스크립트(`install/install.ps1`)와 동일한 전 과정을 Bash 스크립트(`install/install-termux.sh`)로 폰 단독 실행할 수 있습니다.
+Termux는 안드로이드 aarch64(ARM64) 네이티브 리눅스 환경과 Java 런타임(OpenJDK), 패키지 도구(`android-tools`)를 지원하므로, PC용 PowerShell 설치 스크립트(`install/install.ps1`)가 하는 추출·패치·서명·OBB 복사 과정을 무선 디버깅을 통해 폰 단독으로도 수행할 수 있습니다.
 
 ---
 
@@ -42,25 +44,21 @@ Termux는 안드로이드 aarch64(ARM64) 네이티브 리눅스 환경과 Java �
 
 ---
 
-## 4. 원클릭 실행 방법
+## 4. Termux 수동 설치 흐름
 
-Termux 터미널에서 아래 명령을 실행합니다:
+> 현재 원클릭 `install/install-termux.sh` 파일은 배포되지 않았습니다. 아래 순서로 필수 패키지를 설치하고 무선 디버깅을 연결한 뒤 [BUILD_CLONE.md](BUILD_CLONE.md)의 명령을 실행하세요.
 
 ```bash
-# 1. 저장소 클론 (또는 스크립트 다운로드)
+# 1. 필수 패키지 설치
+pkg update && pkg install openjdk-17 android-tools xz-utils curl git
+
+# 2. 저장소 클론 및 mod.js 빌드 (또는 GitHub Releases에서 mod.js 다운로드)
 git clone https://github.com/magjangin/muse-dash-phone.git
 cd muse-dash-phone
 
-# 2. 실행 권한 부여 및 스크립트 실행
-chmod +x install/install-termux.sh
-bash install/install-termux.sh
+# 3. 무선 디버깅 페어링 및 연결 (개발자 옵션 → 무선 디버깅)
+adb pair localhost:<페어링_포트>
+adb connect localhost:<연결_포트>
 ```
 
-스크립트가 진행되며:
-1. 필수 패키지(`openjdk-17`, `android-tools`, `xz-utils`, `curl`) 자동 설치
-2. 무선 디버깅 페어링 및 연결 대화형 안내
-3. 정품 APK 추출, Apktool 디컴파일, Frida Gadget 주입, uber-apk-signer 서명
-4. 복제본 패키지(`com.prpr.musedash.mod`) 설치 및 2GB OBB 폰 내 복사
-5. `files/mod.js`, `save custom key/config.txt` 초기 구성 완료
-
-전 과정이 PC 없이 폰 단독으로 완료됩니다!
+연결 후에는 [BUILD_CLONE.md](BUILD_CLONE.md)의 1~7단계(`adb shell pm path`, `apktool`, `AndroidManifest.xml`/`smali` 수정, `uber-apk-signer`, `adb install`, OBB 복사)를 그대로 수행한 뒤 `mod.js`를 `/sdcard/Android/data/com.prpr.musedash.mod/files/mod.js`로 넣으면 됩니다.

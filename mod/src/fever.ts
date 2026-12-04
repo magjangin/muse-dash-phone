@@ -17,7 +17,7 @@ export function setGlobalBlockFever(block: boolean): void {
     log({ t: "fever-block-global", block });
 }
 
-export function shouldBlockFever(): boolean {
+function shouldBlockFever(): boolean {
     if (globalBlockFever) return true;
     const song = battleSong();
     if (song && song.manifest && song.manifest.blockFever === true) {

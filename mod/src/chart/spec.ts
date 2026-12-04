@@ -60,7 +60,7 @@ function roundAway(v: number, digits: number): number {
 
 // ---- WAV 정보 캐시 ----
 const wavCache = new WeakMap<BmsChart, Map<string, BmsWavInfo | null>>();
-export function resolveWavInfo(chart: BmsChart, note: BmsNote): BmsWavInfo | null {
+function resolveWavInfo(chart: BmsChart, note: BmsNote): BmsWavInfo | null {
     let cache = wavCache.get(chart);
     if (!cache) { cache = new Map(); wavCache.set(chart, cache); }
     const raw = note.rawValue ?? "";
@@ -199,7 +199,7 @@ function applyDtTable(specs: NoteSpec[], fix: boolean): number {
     return changed;
 }
 
-export interface BuildResult { specs: NoteSpec[]; pairs: number; dtChanged: number; warnings: string[]; }
+interface BuildResult { specs: NoteSpec[]; pairs: number; dtChanged: number; warnings: string[]; }
 
 export function buildSpecsFromBms(chart: BmsChart, manifestScene: number | null | undefined, fixDt: boolean): BuildResult {
     const warnings: string[] = [];
@@ -262,7 +262,7 @@ function applyBossAutoSwap(specs: NoteSpec[]): NoteSpec[] {
 }
 
 // ---- 보스 (PC BmsBossSwapPlanner.cs / BossPatch.TryGetFirstBmsBoss) ----
-export interface BossTarget { name: string; scene: number; }
+interface BossTarget { name: string; scene: number; }
 
 /** 차트의 첫 boss in 노트의 보스 — 배틀 시작 보스를 이걸로 바꾼다. */
 export function firstBmsBoss(chart: BmsChart): BossTarget | null {
@@ -300,7 +300,7 @@ function isBossProjectileUid(uid: string): boolean {
     return (xx === "06" || xx === "07" || xx === "08") && (g === 0 || g === 1);
 }
 
-export function buildPrefabName(uid: string, noteType: number, pathway: number): string {
+function buildPrefabName(uid: string, noteType: number, pathway: number): string {
     if (!uid || uid.length < 6) return uid;
     const xx = UidCode.xx(uid);
     const lane = pathway === 1 ? "air" : "road";

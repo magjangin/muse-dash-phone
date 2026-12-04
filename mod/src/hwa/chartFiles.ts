@@ -2,7 +2,7 @@
 // PC 모드 Bms/BmsFileNames.cs + HwaResourceManager.Bms.cs(FindPreferredBmsFile) 이식본.
 
 /** 편집기·동기화 도구 임시본만 거른다(tempo.bms 같은 정상 채보는 남긴다). PC BmsFileNames.IsTempFile 이식. */
-export function isTempFile(fileName: string): boolean {
+function isTempFile(fileName: string): boolean {
     if (!fileName.trim()) return true;
     if (fileName.startsWith("~") || fileName.startsWith("___") || fileName.startsWith(".")) return true;
     if (fileName.endsWith("~")) return true;

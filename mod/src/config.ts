@@ -9,13 +9,13 @@ import { setForcePerfect } from "./allPerfect.js";
 import { setGlobalBlockFever } from "./fever.js";
 import { onFrame } from "./frame.js";
 
-export const PUBLIC_CONFIG_DIR = "/storage/emulated/0/MuseDash";
-export const PUBLIC_CONFIG_PATH = `${PUBLIC_CONFIG_DIR}/config.txt`;
+const PUBLIC_CONFIG_DIR = "/storage/emulated/0/MuseDash";
+const PUBLIC_CONFIG_PATH = `${PUBLIC_CONFIG_DIR}/config.txt`;
 
-export const CONFIG_DIR = `${MOD_DIR}/save custom key`;
-export const CONFIG_PATH = `${CONFIG_DIR}/config.txt`;
+const CONFIG_DIR = `${MOD_DIR}/save custom key`;
+const CONFIG_PATH = `${CONFIG_DIR}/config.txt`;
 
-export interface ModConfig {
+interface ModConfig {
     autoPlay: boolean;
     forcePerfect: boolean;
     blockFever: boolean;
@@ -106,7 +106,7 @@ let lastFileStamp = "";
 let deniedPublicStamp: string | null = null;
 let lastCheckTime = 0;
 
-export function reloadConfig(): void {
+function reloadConfig(): void {
     guard("reload-config", () => {
         const publicStamp = fileStamp(PUBLIC_CONFIG_PATH);
         let activePath = CONFIG_PATH;

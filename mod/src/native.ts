@@ -77,7 +77,7 @@ export function nowUs(): number {
 
 const DT_DIR = 4;
 
-export interface DirEntry { name: string; isDir: boolean; }
+interface DirEntry { name: string; isDir: boolean; }
 
 /** bionic arm64 struct dirent: d_ino(8) d_off(8) d_reclen(2) d_type(1) d_name[256] @19 */
 export function listDir(path: string): DirEntry[] {

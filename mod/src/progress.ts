@@ -31,7 +31,7 @@ let setValue: NativeFunction<void, [NativePointerValue, number, NativePointerVal
 // 처음 판(브리지로 매번)은 프레임당 200~420 µs였다(2026-11-21 il vento d'oro, progress-cost).
 
 /** 커스텀 곡 배틀 중이면 0~1 진행률, 아니면 null. */
-export function customProgress(): number | null {
+function customProgress(): number | null {
     if (!battleSong()) return null;
     const serial = battleSerial();
     if (endedSerial === serial) return 1;

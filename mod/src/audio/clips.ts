@@ -6,8 +6,6 @@ import { oggTotalSamples } from "./ogg.js";
 export const AUDIO_LOADING = 1;
 export const AUDIO_LOADED = 2;
 
-export type AudioApi = ReturnType<typeof createAudioApi>;
-
 export function createAudioApi() {
     const manager = findClass("RuntimeAudioClipLoader.Manager")!;
     const readerClass = findClass("RuntimeAudioClipLoader.CustomAudioFileReader")!;

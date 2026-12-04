@@ -64,7 +64,7 @@ function stripTrailingComment(line: string): string {
     return line;
 }
 
-export function normalizeKey(text: string): string {
+function normalizeKey(text: string): string {
     let out = "";
     for (const ch of text) {
         if (/\s/.test(ch) || "-_/·.()[]".includes(ch)) continue;

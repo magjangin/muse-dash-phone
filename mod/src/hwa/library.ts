@@ -8,7 +8,7 @@ import { pickDefaultBms, resolveChartName } from "./chartFiles.js";
 import { parseManifest } from "./manifest.js";
 import type { HwaManifest } from "./manifest.js";
 
-export const PUBLIC_HWA_DIR = "/storage/emulated/0/MuseDash/hwa";
+const PUBLIC_HWA_DIR = "/storage/emulated/0/MuseDash/hwa";
 export const HWA_DIR = `${MOD_DIR}/hwa`;
 
 // 커스텀 태그·앨범·가상 곡 식별자 (PC 모드 Core/CustomContentIds.cs). 앨범이 1999-0이라 곡은 1999-1부터.

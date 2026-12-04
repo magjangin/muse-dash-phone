@@ -2,13 +2,13 @@
 // 시간 = tick × 4 × 60 / bpm (tick = 마디 + 셀/셀수). BPM 변경은 '#BPMxx nnn' 선언 + 채널 08만 지원(채널 03은 경고 후 무시).
 import { normalizeEnglishContractions } from "../hwa/text.js";
 
-export const BmsLane = {
+const BmsLane = {
     Note: 0,
     BossInOut: 2,   // 보스 등장/퇴장
     BossAction: 3,  // 보스 액션/패턴
     Unknown: -1
 } as const;
-export type BmsLane = typeof BmsLane[keyof typeof BmsLane];
+type BmsLane = typeof BmsLane[keyof typeof BmsLane];
 
 export interface BmsNote {
     measure: number;
@@ -20,7 +20,7 @@ export interface BmsNote {
     time: number;
 }
 
-export interface BpmChange {
+interface BpmChange {
     tick: number;
     bpm: number;
     source: string;

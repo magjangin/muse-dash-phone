@@ -16,7 +16,6 @@ import { installProgress } from "./progress.js";
 import { installHpText } from "./hpText.js";
 import { installAutoPlay } from "./autoplay.js";
 import { installAllPerfect } from "./allPerfect.js";
-import { installBga } from "./bga.js";
 import { installEngineSwap } from "./engineSwap.js";
 import { installVideoBga } from "./videoBga.js";
 import { installFever } from "./fever.js";
@@ -82,8 +81,6 @@ whenIl2CppLoaded(() => Il2Cpp.perform(() => {
     guard("hitpoints", installHitPoints);
     guard("progress", installProgress);
     guard("hp-text", installHpText);
-    guard("bga", installBga);
-    // 진단 전용 bgaProbe는 프로덕션에서 비활성화 (메뉴 매 프레임 GameObject.Find 방지)
     guard("video-bga", installVideoBga);   // 엔진 교체 APK에서만 동작 (VideoPlayer로 배경)
     guard("christmas", installChristmas);
     guard("spine-skin", installSpineSkin);

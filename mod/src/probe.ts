@@ -9,7 +9,7 @@ const EXPECT: [string, string, number][] = [
     ["FormulaBase.StageBattleComponent", "GetMusicDataFromStageInfo", 0x1D64890]
 ];
 
-export interface ProbeEntry {
+interface ProbeEntry {
     cls: string;
     method: string;
     expect: string;

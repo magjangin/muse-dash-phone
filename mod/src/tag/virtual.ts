@@ -39,11 +39,11 @@ export const virtualClones = new Set<string>();
 // 가상 곡 에셋: cover/music/demo 키를 곡마다 고유 이름(hwa_<종류>_1999-N)으로 바꾸고, LoadFromName이 그 이름을 요청하면
 // 원본에는 숙주 에셋 이름을 넘겨(없는 에셋 요청 예외 방지) 끝나면 곡 폴더 파일로 만든 Sprite/AudioClip으로 바꾼다.
 // 곡 선택 화면에선 m_MusicUid가 비어 있어(배틀 시작 때 정해짐) uid로는 고를 수 없다 → 에셋 키로 고른다.
-export type AssetKind = "cover" | "music" | "demo";
+type AssetKind = "cover" | "music" | "demo";
 export const assetRequests = new Map<string, { kind: AssetKind; song: HwaSong; hostName: string }>();
 export const assetCache = new Map<string, Il2Cpp.Object>();
 export const hostMusicNames = new Set<string>();
-export const assetKey = (kind: AssetKind, song: HwaSong) => `hwa_${kind}_${song.virtualUid}`;
+const assetKey = (kind: AssetKind, song: HwaSong) => `hwa_${kind}_${song.virtualUid}`;
 
 export function makeVirtualSong(db: Il2Cpp.Object, song: HwaSong): Il2Cpp.Object | null {
     const hostUid = song.manifest.uid || FALLBACK_HOST_UID;

@@ -17,10 +17,10 @@ import { currentConfig } from "./config.js";
 import { currentCustomSong } from "./customChart.js";
 import { gameClass } from "./il2cpp.js";
 
-export const SCENE05 = "scene_05";
-export const SCENE05_CHRISTMAS = "scene_05_christmas";
-export const BOSS05 = "0501_boss";
-export const BOSS05_CHRISTMAS = "0501_boss_christmas";
+const SCENE05 = "scene_05";
+const SCENE05_CHRISTMAS = "scene_05_christmas";
+const BOSS05 = "0501_boss";
+const BOSS05_CHRISTMAS = "0501_boss_christmas";
 
 /** 지금 곡에서 크리스마스 배경·보스를 강제로 쓸지. 판정 근거를 돌려준다(아니면 null). */
 export function christmasReason(): string | null {

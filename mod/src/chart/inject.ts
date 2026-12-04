@@ -231,7 +231,7 @@ function serialize(dst: NativePointer, r: NoteRec): void {
 }
 
 /** 정확도 분모용 노트 종류별 개수 (PC DBStageInfoExperimentChart.RecountNoteTypes). 롱노트는 머리·꼬리만, 보스·씬 전환은 제외. */
-export interface NoteCounts { standard: number; gears: number; hearts: number; blue: number; }
+interface NoteCounts { standard: number; gears: number; hearts: number; blue: number; }
 export let lastCounts: NoteCounts = { standard: 0, gears: 0, hearts: 0, blue: 0 };
 
 function recount(notes: NoteRec[]): NoteCounts {

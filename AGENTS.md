@@ -1,6 +1,6 @@
 # muse-dash-phone — 인수인계 문서 (AGENTS.md)
 
-> 최종 갱신: 2026-11-30 (`v6.8.0-fix7`).
+> 최종 갱신: 2026-12-07 (`v6.8.0-fix8`).
 > 이 문서는 Android용 Frida Gadget + TypeScript 기반 Muse Dash 커스텀 차트 모드 저장소(`muse-dash-phone`)의 실제 구조와 규약을 정리한다.
 
 ## 0. 프로젝트 개요
@@ -36,9 +36,9 @@
   - `m_AlbumIndex`(ALBUM 번호)는 숙주 값을 유지한다. `2000` 등으로 바꾸면 `ALBUM2000` 로드 예외로 앱이 `abort`된다.
   - `music` 에셋 키는 숙주 값을 유지한다(`LoadFromName`에서 커스텀 배틀 중일 때만 곡 폴더 OGG로 치환). 가상 키를 쓰면 게임이 핫픽스 번들 다운로드를 시도하다 실패한다.
   - `cover`/`demo`만 `hwa_cover_1999-N` / `hwa_demo_1999-N` 키를 쓰고, 태그 아이콘은 `file://` URL을 넘긴다.
-- **세이브·랭킹 보호 (`safety.ts`):** `StatisticsManager.UploadScore`, `GameAccountSystem.Synchronize`를 차단하고, 커스텀 곡 배틀 이력이 있을 때만 `DataManager.Save` 직전 가상 키(`1999-*`, `1998-*`)를 제거한다.
+- **세이브·랭킹 보호 (`safety.ts`):** `StatisticsManager.UploadScore`, `GameAccountSystem.Synchronize`를 차단한다. `DataManager.Save` 직전(세션 첫 Save와 커스텀 곡 판이 끝난 뒤) 가상 키(`1999-*`, `1998-*`)와 Achievement(`highest`·`recentPassLevelData`·`fail_count`·`*_pass`·`full_combo_music`)·Account(`History`·`Collections`·`UnlockStages` 등) 목록의 가상 곡 항목을 지운다. `SingletonDataObject`에는 `GetVariable`이 없으므로 `fields` 사전 + `IValue.get_result`로 읽는다(fix7까지는 이 때문에 목록 정리가 한 번도 돌지 않았다).
 - **커스텀 BGM & 미리듣기 (`audio/`):** 미리듣기는 끝 OGG 페이지 `granule`에서 길이를 읽고(`ogg.ts`) 백그라운드로 페이지를 훑어(`warmAll`) 스트리밍 클립을 조립한다. 본곡은 `PnlPreparation.OnEnable`에서 백그라운드 전체 디코드(`backgroundDecode`)를 시작해 정확한 `timeSamples` 시크를 보장한다.
-- **엔진 교체 BGA (`engineSwap.ts` + `videoBga.ts`):** 정품 `libunity.so`는 `VideoModule`이 스트리핑돼 있어 `bga.ts`의 `MediaPlayer` 오버레이는 꺼 두었다(`BGA_PLAYBACK = false`). 같은 버전(2019.4.41f1)의 미스트리핑 `libunity.so`로 교체한 APK에서만 `engineSwap.ts`(`scripting_method_invoke` NULL 가드 CModule)와 `videoBga.ts`(C# 래퍼 없는 네이티브 `VideoPlayer` → `RenderTexture` → `Camera_2D` `RawImage`)가 동작한다.
+- **엔진 교체 BGA (`engineSwap.ts` + `videoBga.ts`):** 정품 `libunity.so`는 `VideoModule`이 스트리핑돼 있어 예전 `bga.ts`의 `MediaPlayer` 오버레이는 꺼 두었다가 안 쓰는 코드로 지웠다(2026-12-04, 공개본에서만). 같은 버전(2019.4.41f1)의 미스트리핑 `libunity.so`로 교체한 APK에서만 `engineSwap.ts`(`scripting_method_invoke` NULL 가드 CModule)와 `videoBga.ts`(C# 래퍼 없는 네이티브 `VideoPlayer` → `RenderTexture` → `Camera_2D` `RawImage`)가 동작한다.
 - **실시간 로그 (`log.ts`):** Gadget `script` 모드에서는 `console.log`가 logcat에 출력되지 않으므로 `<MOD_DIR>/mod.log`에 JSONL 한 줄씩 기록한다.
 
 ## 4. 핵심 훅 시그니처와 주입 파이프라인

@@ -1,31 +1,13 @@
 // 커스텀 Spine 스킨: 캐릭터(모든 곡)와 노트(크리스마스 곡만).
 // PC 모드 Spine/CustomSkinInjector.cs + Patch_Inject_BlackGirlBattle.cs + NoteSkinInjector.cs + NoteSkinRules.cs + SkinFolderRules.cs 이식
 // (PC d24b79d·6ab925f·4104ff5·9348d84·083ab43·d663c22).
-//
-// 파일: <앱 files>/skin test/character/{세트}/{세트}.json·.atlas·.png (캐릭터 5종, 이름 고정)
-//       <앱 files>/skin test/note/{원본 스켈레톤 이름}/... (예: 게임 에셋 0506_road_SkeletonData → note/0506_road)
-//       옛 배치 skin test/{세트}/도 읽는다(새 위치가 이김). Spine 3.8 JSON 내보내기만 읽는다(.skel 바이너리는 안 됨).
-//
-// 언제: SpineActionController.Init(int, int) 직후(노트·캐릭터 모두 여기서 만들어짐). 캐릭터는 OnControllerStart 직후에도
-//   다시 씌운다(재시작). 노트는 Init에서만: OnControllerStart에서 Initialize(true)를 부르면 재생 중 상태가 지워진다(PC 주석).
-//
-// 만들기: 게임에 든 spine-unity를 그대로 부른다. PNG → Texture2D(이름 = 아틀라스 첫 페이지 줄) → SpineAtlasAsset.CreateRuntimeInstance
-//   → json TextAsset → SkeletonDataAsset.CreateRuntimeInstance(scale). 배율은 원본 × 2(스킨 파일 좌표가 원본의 절반인 관행,
-//   캐릭터 0.01 고정 = 원본 0.005 × 2).
-//
-// Frida 주의: 브리지의 invoke는 게임 함수를 직접 부르므로, 거기서 IL2CPP 예외가 나면 Frida 프레임을 못 넘어가 게임이 abort된다
-//   (AGENTS.md Dead End). il2cpp_runtime_invoke로 예외를 받으려 했지만 그 경로로는 bool·float 값 인자가 제대로 안 들어가서
-//   (safeInvoke 주석) Spine 생성·Initialize는 직접 부르고, 대신 세트 파일을 JS에서 미리 검사한다(checkSetFiles).
-//   캐시 키에 원본 머티리얼 이름을 넣는다: 같은 세트라도 본체와 고스트는 머티리얼이 달라 에셋을 따로 만든다.
-//
-// 파일 나눔(2026-11-13): files.ts(세트 파일 찾기·검사), build.ts(에셋 만들기), actions.ts(노트 액션 계약), 여기(캐시·훅).
 import { guard, log } from "../log.js";
 import { fileExists, makeDir } from "../native.js";
 import { christmasReason } from "../christmas.js";
 import { battleSerial } from "../customChart.js";
 import { currentConfig } from "../config.js";
 import { SKIN_ROOT, baseNameFromAssetName, setDir, setStamp } from "./files.js";
-import { alive, buildAsset, classes, deadPart, materialOf, safeInvoke, syncShader } from "./build.js";
+import { alive, buildAsset, classes, deadPart, freeBuiltAsset, materialOf, safeInvoke, syncShader } from "./build.js";
 import { onFrame } from "../frame.js";
 import { requiredAnimations } from "./actions.js";
 
@@ -39,30 +21,37 @@ const CHARACTER_TARGETS: Record<string, string> = {
 };
 const CHARACTER_SCALE = 0.01;
 const HALF_IMPORT_FACTOR = 2;
-const REVALIDATE_MS = 2000;
+const DIAG_CHARACTER_STATE = false;
 
 // ---- 캐시 ----
-interface SetEntry { asset: Il2Cpp.Object | null; stamp: number; failed: boolean; checkedAt: number; serial: number; }
+interface SetEntry { asset: Il2Cpp.Object | null; stamp: number; serial: number; }
 const characterSets = new Map<string, Il2Cpp.Object | null>();
 const noteSets = new Map<string, SetEntry>();
 const ownAssets = new Set<string>();
 const contractVerdicts = new Map<string, string[]>();
 const warnedContracts = new Set<string>();
+
+// 배틀 내 동일 노트 프리팹 재사용 시 2번째 클론부터는 스킨 조회·계약 검사를 전부 건너뛴다.
+let noteCacheSerial = -1;
+const noteResolveCache = new Map<string, Il2Cpp.Object | null>();
 let noteInjected = 0;
 
 /** 원본 머티리얼 이름 (캐시 키). 같은 스켈레톤이라도 본체와 고스트는 머티리얼이 달라(고스트는 Unlit/Ghost) 에셋을 따로 만든다. */
 function materialKey(original: Il2Cpp.Object | null): string {
-    try { return materialOf(original)?.method<Il2Cpp.String>("get_name").invoke()?.content ?? "-"; } catch (_) { return "-"; }
+    try {
+        const m = materialOf(original);
+        if (!m) return "-";
+        // @ts-ignore bind
+        return (classes().getName.bind(m) as Il2Cpp.Method<Il2Cpp.String>).invoke()?.content ?? "-";
+    } catch (_) {
+        return "-";
+    }
 }
 
 function characterAsset(base: string, original: Il2Cpp.Object | null): Il2Cpp.Object | null {
-    // 캐릭터 스킨은 게임을 다시 켜야 다시 읽는다(PC와 같음). 실패도 기억해 판마다 다시 만들지 않는다.
-    // 키에 원본 머티리얼을 넣는다: 처음엔 세트 이름만 키로 써서 먼저 Init된 고스트의 머티리얼(Unlit/Ghost)로 만든 에셋을
-    // 본체 린에도 씌웠고, 본체가 화면에서 사라졌다(2026-11-13 실측).
     const key = `${base}|${materialKey(original)}`;
     if (characterSets.has(key)) {
         const cached = characterSets.get(key)!;
-        // 씬 전환에 에셋 일부가 지워졌으면 다시 만든다(지워진 에셋을 씌우면 캐릭터가 안 보인다).
         const dead = cached ? deadPart(cached) : null;
         if (!dead) {
             if (cached && syncShader(cached, original)) log({ t: "skin-shader-resync", label: `character:${key}`, serial: battleSerial() });
@@ -70,6 +59,7 @@ function characterAsset(base: string, original: Il2Cpp.Object | null): Il2Cpp.Ob
         }
         log({ t: "skin-asset-dead", label: `character:${key}`, part: dead });
         ownAssets.delete(cached!.handle.toString());
+        freeBuiltAsset(cached!);
         characterSets.delete(key);
     }
     const dir = setDir("character", base);
@@ -82,25 +72,29 @@ function characterAsset(base: string, original: Il2Cpp.Object | null): Il2Cpp.Ob
 
 function noteAsset(base: string, scale: number, original: Il2Cpp.Object): Il2Cpp.Object | null {
     const key = `${base}|${scale}|${materialKey(original)}`;
-    const now = Date.now();
     const serial = battleSerial();
     let entry = noteSets.get(key);
-    // 생존 확인은 판이 바뀌었을 때와 재검사 때만(Init은 노트 수만큼 불린다).
-    if (entry?.asset && (entry.serial !== serial || now - entry.checkedAt >= REVALIDATE_MS)) {
-        entry.serial = serial;
+    // 재검증은 배틀이 바뀔 때만 1회 수행 (배틀 도중 FUSE stat/access I/O 스터터 제거).
+    if (entry && entry.serial === serial) return entry.asset;
+
+    if (entry?.asset) {
         const dead = deadPart(entry.asset);
         if (!dead && syncShader(entry.asset, original)) log({ t: "skin-shader-resync", label: `note:${key}`, serial });
         if (dead) {
             log({ t: "skin-asset-dead", label: `note:${key}`, part: dead });
             ownAssets.delete(entry.asset.handle.toString());
+            freeBuiltAsset(entry.asset);
             noteSets.delete(key);
             entry = undefined;
         }
     }
-    if (entry && now - entry.checkedAt < REVALIDATE_MS) return entry.asset;
+
     const dir = setDir("note", base);
     const stamp = setStamp(dir, base);
-    if (entry && entry.stamp === stamp) { entry.checkedAt = now; entry.serial = serial; return entry.asset; }
+    if (entry && entry.stamp === stamp) {
+        entry.serial = serial;
+        return entry.asset;
+    }
     // 파일이 바뀌었다 → 다시 만든다(옛 에셋은 이미 씌운 노트가 쓰고 있을 수 있어 지우지 않는다).
     contractVerdicts.clear();
     warnedContracts.clear();
@@ -109,7 +103,7 @@ function noteAsset(base: string, scale: number, original: Il2Cpp.Object): Il2Cpp
         asset = buildAsset(`note:${base}`, dir, base, scale, original);
         if (asset) { ownAssets.add(asset.handle.toString()); }
     }
-    noteSets.set(key, { asset, stamp, failed: stamp !== 0 && asset === null, checkedAt: now, serial });
+    noteSets.set(key, { asset, stamp, serial });
     return asset;
 }
 
@@ -122,22 +116,33 @@ function christmasGate(): string | null {
         gateSerial = serial;
         gate = christmasReason();
         noteInjected = 0;
+        if (noteCacheSerial !== serial) {
+            noteCacheSerial = serial;
+            noteResolveCache.clear();
+        }
         log({ t: "note-skin-gate", serial, christmas: gate });
     }
     return gate;
 }
 
 function objectName(sac: Il2Cpp.Object): string | null {
-    return sac.method<Il2Cpp.Object>("get_gameObject").invoke().method<Il2Cpp.String>("get_name").invoke()?.content ?? null;
+    const k = classes();
+    // @ts-ignore bind
+    const go = (k.getGameObject.bind(sac) as Il2Cpp.Method<Il2Cpp.Object>).invoke();
+    if (!go || go.isNull()) return null;
+    // @ts-ignore bind
+    return (k.getName.bind(go) as Il2Cpp.Method<Il2Cpp.String>).invoke()?.content ?? null;
 }
 
 function skeletonAnimationOf(sac: Il2Cpp.Object): Il2Cpp.Object | null {
-    const ska = sac.method<Il2Cpp.Object>("get_skeletonAnimation").invoke();
+    // @ts-ignore bind
+    const ska = (classes().sacGetSka.bind(sac) as Il2Cpp.Method<Il2Cpp.Object>).invoke();
     return ska && !ska.isNull() ? ska : null;
 }
 
 function currentAsset(ska: Il2Cpp.Object): Il2Cpp.Object | null {
-    const a = ska.field<Il2Cpp.Object>("skeletonDataAsset").value;
+    // @ts-ignore bind
+    const a = (classes().skaAssetField.bind(ska) as Il2Cpp.Field<Il2Cpp.Object>).value;
     return a && !a.isNull() ? a : null;
 }
 
@@ -147,29 +152,36 @@ function skeletonDataOf(ska: Il2Cpp.Object): NativePointer {
     return skel.isNull() ? NULL : skel.add(0x10).readPointer();   // Skeleton.data
 }
 function swapAsset(sac: Il2Cpp.Object, ska: Il2Cpp.Object, asset: Il2Cpp.Object, initSkField: boolean): void {
-    ska.field<Il2Cpp.Object>("skeletonDataAsset").value = asset;
-    // il2cpp_runtime_invoke로 부르면 overwrite가 false로 들어가 "이미 초기화됨"으로 바로 빠져나갔다(2026-11-13 실측: 교체 전후 Skeleton.data 같음).
-    // 에셋은 위에서 이미 만들고 검사했으므로(GetSkeletonData 성공) 여기서는 브리지로 직접 부른다.
-    ska.method("Initialize", 1).invoke(true);
-    if (initSkField) safeInvoke(classes().sac.method("InitSkField", 1), sac, [ska]);
-    // 교체가 실제로 먹었는지: 스켈레톤이 우리 데이터로 다시 만들어졌어야 한다. 처음 한 번과 실패만 남긴다.
-    const ours = (asset.method<Il2Cpp.Object>("GetSkeletonData", 1).invoke(true) as Il2Cpp.Object).handle;
-    const ok = skeletonDataOf(ska).equals(ours);
-    if (!ok || swapLogged === 0) {
-        if (swapLogged++ < 5) log({ t: ok ? "skin-swap-ok" : "skin-swap-failed", valid: ska.handle.add(0xB8).readU8() });
+    const k = classes();
+    // @ts-ignore bind
+    (k.skaAssetField.bind(ska) as Il2Cpp.Field<Il2Cpp.Object>).value = asset;
+    // @ts-ignore bind
+    (k.skaInitialize.bind(ska) as Il2Cpp.Method).invoke(true);
+    if (initSkField) safeInvoke(k.sacInitSkField, sac, [ska]);
+    // 교체가 실제로 먹었는지 검증은 최초 몇 회만 수행 (이후 수백 개 노트마다 GetSkeletonData 호출 생략).
+    if (swapLogged < 5) {
+        // @ts-ignore bind
+        const ours = (k.getSkeletonData.bind(asset) as Il2Cpp.Method<Il2Cpp.Object>).invoke(true).handle;
+        const ok = skeletonDataOf(ska).equals(ours);
+        if (!ok || swapLogged === 0) {
+            swapLogged++;
+            log({ t: ok ? "skin-swap-ok" : "skin-swap-failed", valid: ska.handle.add(0xB8).readU8() });
+        }
     }
 }
 
 const seenOtherCharacters = new Set<string>();
 
-// 진단: 캐릭터에 씌운 뒤 3초 지나 렌더러 상태를 한 번 남긴다(판마다 캐릭터 2개).
+// 진단: 캐릭터에 씌운 뒤 3초 지나 렌더러 상태를 한 번 남긴다(DIAG_CHARACTER_STATE가 true일 때만).
 const watched: { ska: Il2Cpp.Object; asset: Il2Cpp.Object; name: string; at: number; serial: number }[] = [];
 function f32(p: NativePointer): number { return Math.round(p.readFloat() * 1000) / 1000; }
 function characterState(w: typeof watched[number]): Record<string, unknown> {
+    const k = classes();
     const st: Record<string, unknown> = { object: w.name, serial: w.serial };
     if (!alive(w.ska)) { st.ska = "dead"; return st; }
     st.assetSame = currentAsset(w.ska)?.handle.equals(w.asset.handle) ?? false;
-    const ours = (w.asset.method<Il2Cpp.Object>("GetSkeletonData", 1).invoke(true) as Il2Cpp.Object).handle;
+    // @ts-ignore bind
+    const ours = (k.getSkeletonData.bind(w.asset) as Il2Cpp.Method<Il2Cpp.Object>).invoke(true).handle;
     const skel = w.ska.handle.add(0xC0).readPointer();
     st.dataSame = !skel.isNull() && skel.add(0x10).readPointer().equals(ours);
     st.valid = w.ska.handle.add(0xB8).readU8();
@@ -195,7 +207,7 @@ function characterState(w: typeof watched[number]): Record<string, unknown> {
     const b = mr.method<Il2Cpp.ValueType>("get_bounds").invoke();
     const ext = b.field<Il2Cpp.ValueType>("m_Extents").value;
     const ctr = b.field<Il2Cpp.ValueType>("m_Center").value;
-    const v = (x: Il2Cpp.ValueType) => ["x", "y", "z"].map(k => Math.round(x.field<number>(k).value * 1000) / 1000);
+    const v = (x: Il2Cpp.ValueType) => ["x", "y", "z"].map(c => Math.round(x.field<number>(c).value * 1000) / 1000);
     st.extents = v(ext);
     st.center = v(ctr);
     st.sortingOrder = mr.method<number>("get_sortingOrder").invoke();
@@ -204,6 +216,7 @@ function characterState(w: typeof watched[number]): Record<string, unknown> {
 }
 let checkInstalled = false;
 function watchCharacter(ska: Il2Cpp.Object, asset: Il2Cpp.Object, name: string): void {
+    if (!DIAG_CHARACTER_STATE) return;
     watched.push({ ska, asset, name, at: Date.now(), serial: battleSerial() });
     if (checkInstalled) return;
     checkInstalled = true;
@@ -222,7 +235,6 @@ function watchCharacter(ska: Il2Cpp.Object, asset: Il2Cpp.Object, name: string):
 function tryCharacter(sac: Il2Cpp.Object, name: string, where: string): boolean {
     const base = CHARACTER_TARGETS[name];
     if (!base) {
-        // 스킨 대상이 아닌 캐릭터는 이름만 한 번 남긴다(지금 고른 캐릭터가 대상인지 로그로 알 수 있게).
         if (name.includes("_battle") && !seenOtherCharacters.has(name)) {
             seenOtherCharacters.add(name);
             log({ t: "skin-character-other", object: name });
@@ -241,46 +253,73 @@ function tryCharacter(sac: Il2Cpp.Object, name: string, where: string): boolean 
     return true;
 }
 
+function stripCloneSuffix(name: string): string {
+    const idx = name.indexOf("(Clone)");
+    return idx >= 0 ? name.slice(0, idx) : name;
+}
+
 function tryNote(sac: Il2Cpp.Object, name: string): void {
     if (!christmasGate()) return;
     const ska = skeletonAnimationOf(sac);
     if (!ska) return;
     const original = currentAsset(ska);
-    if (!original || ownAssets.has(original.handle.toString())) return;
-    const base = baseNameFromAssetName(original.method<Il2Cpp.String>("get_name").invoke()?.content ?? null);
-    if (!base) return;
-    const scale = original.field<number>("scale").value * HALF_IMPORT_FACTOR;
+    if (!original) return;
+    const origKey = original.handle.toString();
+    if (ownAssets.has(origKey)) return;
+
+    const prefab = stripCloneSuffix(name);
+    const resolveKey = `${origKey}|${prefab}`;
+    if (noteResolveCache.has(resolveKey)) {
+        const resolved = noteResolveCache.get(resolveKey)!;
+        if (!resolved) return;
+        swapAsset(sac, ska, resolved, true);
+        noteInjected++;
+        if (noteInjected === 1 || noteInjected % 200 === 0) log({ t: "note-skin", count: noteInjected, base: prefab, prefab });
+        return;
+    }
+
+    const k = classes();
+    // @ts-ignore bind
+    const origName = (k.getName.bind(original) as Il2Cpp.Method<Il2Cpp.String>).invoke()?.content ?? null;
+    const base = baseNameFromAssetName(origName);
+    if (!base) { noteResolveCache.set(resolveKey, null); return; }
+    const scale = original.handle.add(k.sdaScaleOffset).readFloat() * HALF_IMPORT_FACTOR;
     const asset = noteAsset(base, scale, original);
-    if (!asset) return;
+    if (!asset) { noteResolveCache.set(resolveKey, null); return; }
 
     const required = requiredAnimations(sac);
     const contractKey = `${asset.handle}|${required.join("\u0001")}`;
     let missing = contractVerdicts.get(contractKey);
     if (!missing) {
-        const data = asset.method<Il2Cpp.Object>("GetSkeletonData", 1).invoke(true) as Il2Cpp.Object;
-        missing = required.filter(n => {
-            const anim = data.method<Il2Cpp.Object>("FindAnimation", 1).invoke(Il2Cpp.string(n));
-            return !anim || anim.isNull();
-        });
+        // @ts-ignore bind
+        const data = (k.getSkeletonData.bind(asset) as Il2Cpp.Method<Il2Cpp.Object>).invoke(true);
+        missing = [];
+        for (const n of required) {
+            // @ts-ignore bind
+            const anim = (k.findAnimation.bind(data) as Il2Cpp.Method<Il2Cpp.Object>).invoke(Il2Cpp.string(n));
+            if (!anim || anim.isNull()) missing.push(n);
+        }
         contractVerdicts.set(contractKey, missing);
     }
     if (missing.length > 0) {
-        // 멈추거나 안 보이는 노트보다 원본 노트가 낫다(PC와 같음).
         if (!warnedContracts.has(contractKey)) {
             warnedContracts.add(contractKey);
-            log({ t: "note-skin-contract", base, prefab: name.replace(/\(Clone\).*$/, ""), missing });
+            log({ t: "note-skin-contract", base, prefab, missing });
         }
+        noteResolveCache.set(resolveKey, null);
         return;
     }
+
+    noteResolveCache.set(resolveKey, asset);
     swapAsset(sac, ska, asset, true);
     noteInjected++;
-    if (noteInjected === 1 || noteInjected % 200 === 0) log({ t: "note-skin", count: noteInjected, base, prefab: name.replace(/\(Clone\).*$/, "") });
+    if (noteInjected === 1 || noteInjected % 200 === 0) log({ t: "note-skin", count: noteInjected, base, prefab });
 }
 
 /** 시작 시 빈 폴더를 만들어 둔다(PC EnsureSetFolders). */
 function ensureFolders(): void {
     for (const dir of [SKIN_ROOT, `${SKIN_ROOT}/character`, `${SKIN_ROOT}/note`]) {
-        if (!fileExists(dir)) makeDir(dir);   // 실패해도 동작엔 지장 없음(세트가 없으면 원본 그대로)
+        if (!fileExists(dir)) makeDir(dir);
     }
 }
 

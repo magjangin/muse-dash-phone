@@ -1,9 +1,10 @@
 // 커스텀 곡(1999-N) 최고 기록. 게임 세이브엔 가상 곡 기록이 남지 않으므로(safety.ts가 저장 직전에 지운다)
 // files/record/<곡 폴더>_<난이도>.json 에 따로 둔다. PC 모드 CustomRecordStore + PlayRecordMerge +
-// CustomRecordUiPatchHelper(PnlRecord) 이식. 키는 uid가 아니라 곡 폴더 이름이다(uid는 폴더 정렬 순번이라
-// 곡을 넣고 빼면 밀려 남의 기록이 붙는다). 채보를 바꾸면 지문이 달라져 옛 기록은 보이지 않는다(파일은 남김).
+// CustomRecordUiPatchHelper(PnlRecord) + RecordArchive 이식.
+// 채보를 바꾸면 옛 채보의 기록은 record/archive/<슬롯>.<지문>.json 으로 옮겨 두고, 되돌리면 그 기록을 다시 쓴다(recordArchive.ts).
 import { MOD_DIR, guard, log } from "./log.js";
-import { fileExists, makeDir } from "./native.js";
+import { fileExists, makeDir, readIl2CppString, readText, renameFile, safeFileName } from "./native.js";
+import { ARCHIVE_FOLDER, archivePathFor, shouldArchive } from "./recordArchive.js";
 import { battleSerial, battleSong } from "./customChart.js";
 import { lastCounts } from "./chart/inject.js";
 import { battleDifficulty, selectedDifficulty } from "./hwa/difficulty.js";
@@ -11,21 +12,17 @@ import { chartForDifficulty, songForUid } from "./hwa/library.js";
 import type { HwaSong } from "./hwa/library.js";
 import type { BmsChart } from "./bms/parser.js";
 import { shouldAutoPlay } from "./autoplay.js";
-import { customAccuracy } from "./battle/accuracy.js";
-import { gameClass } from "./il2cpp.js";
+import { TASK_STAGE_TARGET, customAccuracy } from "./battle/accuracy.js";
+import { isAllPerfectResult } from "./battle/apRule.js";
+import { dbBattleStage, gameClass } from "./il2cpp.js";
 
 const RVA = {
     OnShowVictory: 0x1C808E0,   // PnlVictory2dManager.OnShowVictory
     SetScore: 0x1C69F5C,        // PnlVictory.SetScore() — 승리 화면 점수·최고 점수
     RefreshRecord: 0x1C5E3D4    // PnlRecord.RefreshRecord() — 준비 화면 '최고 기록' 칸
 };
-// TaskStageTarget (dump.cs)
-const TST = { maxCombo: 0x20, score: 0x24, miss: 0x5C, great: 0x64, perfect: 0x68 };
-// PnlRecord (dump.cs)
 const PR = { txtScore: 0x18, txtGrade: 0x20, txtCombo: 0x28, txtAccuracy: 0x30, txtClear: 0x38, imgIconFc: 0x58 };
-// PnlVictory.m_CurControls → PnlVictoryControls (dump.cs)
 const PV = { curControls: 0x50, highScoreTxt: 0x48, newBest: 0x70 };
-
 const RECORD_DIR = `${MOD_DIR}/record`;
 
 interface PlayRecord {
@@ -49,25 +46,20 @@ interface PlayRecord {
     songFolder: string;
 }
 
-const libc = Process.getModuleByName("libc.so");
-const rename = new NativeFunction(libc.getExportByName("rename"), "int", ["pointer", "pointer"]);
-
-
-function battleStage(): Il2Cpp.Object | null {
-    const stage = gameClass("Assets.Scripts.Database.GlobalDataBase").field<Il2Cpp.Object>("s_DbBattleStage").value;
-    return stage && !stage.isNull() ? stage : null;
-}
+/** 파일 경로 → 읽은 기록(없거나 깨졌으면 null). 본 파일과 보관본을 같은 캐시에 둔다. */
+const recordCache = new Map<string, PlayRecord | null>();
+let musicUidOffset = -1;
 
 /** 준비 화면에서 고른 곡 uid. DataHelper.selectedMusicUid → 없으면 s_DbBattleStage.m_MusicUid. */
 function selectedUid(): string | null {
     const fromHelper = gameClass("Assets.Scripts.Database.DataHelper").method<Il2Cpp.String>("get_selectedMusicUid").invoke();
     if (fromHelper && !fromHelper.isNull() && fromHelper.content) return fromHelper.content;
-    const uid = battleStage()?.field<Il2Cpp.String>("m_MusicUid").value;
-    return uid && !uid.isNull() ? uid.content : null;
+    const stage = dbBattleStage();
+    if (!stage) return null;
+    if (musicUidOffset < 0) musicUidOffset = stage.class.field("m_MusicUid").offset;
+    return readIl2CppString(stage.handle.add(musicUidOffset).readPointer());
 }
 
-// 채보 지문: 노트 위치·종류를 FNV-1a로. PC ChartFingerprint와 값은 다르다(기기 기록은 기기에서만 쓴다).
-// 난이도마다 채보가 다를 수 있으므로 곡이 아니라 채보별로 계산한다.
 const fingerprints = new Map<BmsChart, string>();
 function fingerprint(chart: BmsChart): string {
     let fp = fingerprints.get(chart);
@@ -83,30 +75,77 @@ function fingerprint(chart: BmsChart): string {
     return fp;
 }
 
-function safeName(name: string): string {
-    return name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_");
+function recordKey(song: HwaSong, difficulty: number): string {
+    return `${safeFileName(song.name)}_${difficulty}`;
 }
 
-function recordPath(song: HwaSong, difficulty: number): string {
-    return `${RECORD_DIR}/${safeName(song.name)}_${difficulty}.json`;
+function recordPath(key: string): string {
+    return `${RECORD_DIR}/${key}.json`;
 }
 
-function loadRecord(song: HwaSong, difficulty: number): PlayRecord | null {
-    const path = recordPath(song, difficulty);
-    if (!fileExists(path)) return null;
-    let record: PlayRecord;
-    try {
-        record = JSON.parse(File.readAllText(path)) as PlayRecord;
-    } catch (e) {
-        log({ t: "record-parse-error", path, error: `${e}` });
-        return null;
+/** 기록 파일 하나를 읽는다(캐시). 지문은 보지 않는다. */
+function readRecordFile(path: string): PlayRecord | null {
+    let record: PlayRecord | null | undefined = recordCache.get(path);
+    if (record !== undefined) return record;
+    record = null;
+    if (fileExists(path)) {
+        try {
+            const parsed = JSON.parse(readText(path)) as PlayRecord;
+            if (parsed && typeof parsed.score === "number") {
+                if (!(parsed.playCount > 0)) parsed.playCount = 1;
+                record = parsed;
+            }
+        } catch (e) {
+            log({ t: "record-parse-error", path, error: `${e}` });
+        }
     }
-    if (!record || record.chartFingerprint !== fingerprint(chartForDifficulty(song, difficulty))) return null;
-    if (!(record.playCount > 0)) record.playCount = 1;
+    recordCache.set(path, record);
     return record;
 }
 
-/** PC PlayRecordMerge: 최고 기록은 점수(동점이면 정확도)로만, FC/AP는 한 번 따면 유지, 최고 콤보는 역대 최댓값. */
+/**
+ * 지금 채보의 기록. 본 파일이 다른 채보의 것이면 지금 지문의 보관본(채보를 갈아끼웠다가 되돌린 경우)을 찾는다.
+ * 둘 다 없으면 null.
+ */
+function loadRecord(song: HwaSong, difficulty: number): PlayRecord | null {
+    const key = recordKey(song, difficulty);
+    const current = fingerprint(chartForDifficulty(song, difficulty));
+    const record = readRecordFile(recordPath(key));
+    if (record && record.chartFingerprint === current) return record;
+    const archivePath = archivePathFor(RECORD_DIR, key, current);
+    if (!archivePath) return null;
+    const archived = readRecordFile(archivePath);
+    return archived && archived.chartFingerprint === current ? archived : null;
+}
+
+/** 쓰기 → rename으로 교체해 쓰다가 죽어도 옛 파일이 잘리지 않게 한다. */
+function writeAtomic(path: string, content: string | ArrayBuffer): void {
+    const tmp = `${path}.tmp`;
+    if (typeof content === "string") File.writeAllText(tmp, content);
+    else File.writeAllBytes(tmp, content);
+    const rc = renameFile(tmp, path);
+    if (rc !== 0) throw new Error(`rename ${tmp} → ${path} rc=${rc}`);
+    recordCache.delete(path);
+}
+
+/**
+ * 덮을 본 파일이 다른 채보의 기록이면 record/archive/ 에 그 지문으로 복사해 둔다.
+ * 보관에 실패해도 저장은 막지 않는다(.bak이 처음 원본은 갖고 있다).
+ */
+function archiveIfDifferentChart(key: string, path: string, newFingerprint: string): void {
+    const existing = readRecordFile(path);
+    if (!existing || !shouldArchive(existing.chartFingerprint, newFingerprint)) return;
+    const target = archivePathFor(RECORD_DIR, key, existing.chartFingerprint);
+    if (!target) return;
+    try {
+        makeDir(`${RECORD_DIR}/${ARCHIVE_FOLDER}`);
+        writeAtomic(target, File.readAllBytes(path));
+        log({ t: "record-archived", key, archived: existing.chartFingerprint, next: newFingerprint, score: existing.score, playCount: existing.playCount });
+    } catch (e) {
+        log({ t: "record-archive-error", key, error: `${e}` });
+    }
+}
+
 function merge(existing: PlayRecord | null, next: PlayRecord): PlayRecord {
     if (existing === null) return next;
     const isNewHigh = next.score > existing.score || (next.score === existing.score && next.accuracy > existing.accuracy);
@@ -120,20 +159,22 @@ function merge(existing: PlayRecord | null, next: PlayRecord): PlayRecord {
     };
 }
 
-function saveRecord(song: HwaSong, difficulty: number, next: PlayRecord): PlayRecord {
+function saveRecord(song: HwaSong, difficulty: number, existing: PlayRecord | null, next: PlayRecord): PlayRecord {
     makeDir(RECORD_DIR);
-    const path = recordPath(song, difficulty);
-    const existing = loadRecord(song, difficulty);
+    const key = recordKey(song, difficulty);
+    const path = recordPath(key);
     const merged = merge(existing, next);
-    // 덮어쓰기 전 원본을 한 번 .bak으로 남기고(PC KeepBackupBeforeOverwrite), 임시 파일을 거쳐 바꾼다(쓰다 죽어도 옛 기록 유지).
+    archiveIfDifferentChart(key, path, next.chartFingerprint);
     if (fileExists(path) && !fileExists(`${path}.bak`)) File.writeAllBytes(`${path}.bak`, File.readAllBytes(path));
-    File.writeAllText(`${path}.tmp`, `${JSON.stringify(merged, null, 2)}\n`);
-    const rc = rename(Memory.allocUtf8String(`${path}.tmp`), Memory.allocUtf8String(path)) as number;
-    if (rc !== 0) log({ t: "record-rename-error", path, rc });
+    try {
+        writeAtomic(path, `${JSON.stringify(merged, null, 2)}\n`);
+        recordCache.set(path, merged);
+    } catch (e) {
+        log({ t: "record-rename-error", path, error: `${e}` });
+    }
     return merged;
 }
 
-// 이번 판 저장 결과. 승리 화면(SetScore)과 OnShowVictory 중 먼저 오는 쪽이 저장하고, 화면은 이 값을 보여 준다.
 let saved: { serial: number; previousBest: number | null; best: number | null } = { serial: -1, previousBest: null, best: null };
 
 function saveVictory(): void {
@@ -142,7 +183,6 @@ function saveVictory(): void {
     const difficulty = battleDifficulty();
     const previous = loadRecord(song, difficulty);
     saved = { serial: battleSerial(), previousBest: previous?.score ?? null, best: previous?.score ?? null };
-    // 게임도 자동 연주(수면 린)는 기록하지 않는다.
     if (shouldAutoPlay()) {
         log({ t: "record-skip", song: song.name, reason: "autoplay" });
         return;
@@ -150,7 +190,9 @@ function saveVictory(): void {
     const target = gameClass("Assets.Scripts.GameCore.HostComponent.TaskStageTarget").method<Il2Cpp.Object>("get_instance").invoke();
     if (!target || target.isNull()) return;
     const read = (off: number) => target.handle.add(off).readS32();
-    const perfect = read(TST.perfect), great = read(TST.great), miss = read(TST.miss);
+    const perfect = read(TASK_STAGE_TARGET.perfect), great = read(TASK_STAGE_TARGET.great), miss = read(TASK_STAGE_TARGET.miss);
+    const cool = read(TASK_STAGE_TARGET.cool);
+    const accuracy = customAccuracy(target.handle, false);
     const isFullCombo = target.method<boolean>("IsFullCombo").invoke();
     const c = lastCounts;
     const next: PlayRecord = {
@@ -158,24 +200,21 @@ function saveVictory(): void {
         noteCount: c.standard + c.gears + c.hearts + c.blue,
         standard: c.standard, gears: c.gears, hearts: c.hearts, blueNotes: c.blue,
         perfect, great, miss,
-        score: read(TST.score),
-        maxCombo: read(TST.maxCombo),
-        // 승리 화면에 찍히는 값과 같게 표준 노트 기준(battle.ts의 GetTrueAccuracy 교체본). 실측 MARENOIA 오토 AP: 화면 100.00%.
-        // 이 훅 안에서 GetTrueAccuracy를 부르면 교체본이 아니라 게임 원래 계산(0.9859)이 나와서 계산 함수를 직접 쓴다.
-        accuracy: customAccuracy(target.handle, false),
+        score: read(TASK_STAGE_TARGET.score),
+        maxCombo: read(TASK_STAGE_TARGET.maxCombo),
+        accuracy,
         isFullCombo,
-        isAllPerfect: isFullCombo && great === 0 && miss === 0,
+        isAllPerfect: isAllPerfectResult(isFullCombo, great, miss, cool, accuracy),
         playCount: 1,
         savedAtUtc: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
         chartFingerprint: fingerprint(chartForDifficulty(song, difficulty)),
         songFolder: song.name
     };
-    const merged = saveRecord(song, difficulty, next);
+    const merged = saveRecord(song, difficulty, previous, next);
     saved.best = merged.score;
     log({ t: "record-saved", song: song.name, difficulty, score: next.score, best: merged.score, playCount: merged.playCount, acc: next.accuracy, fc: merged.isFullCombo, ap: merged.isAllPerfect });
 }
 
-/** 승리 화면 '최고 점수'는 숙주 곡 세이브 기록을 보여 준다 → 커스텀 곡이면 이 곡 기록으로 바꾼다. */
 function showVictoryBest(victory: NativePointer): void {
     if (!battleSong()) return;
     saveVictory();
@@ -183,7 +222,7 @@ function showVictoryBest(victory: NativePointer): void {
     if (controls.isNull()) return;
     const target = gameClass("Assets.Scripts.GameCore.HostComponent.TaskStageTarget").method<Il2Cpp.Object>("get_instance").invoke();
     if (!target || target.isNull()) return;
-    const score = target.handle.add(TST.score).readS32();
+    const score = target.handle.add(TASK_STAGE_TARGET.score).readS32();
     setText(controls, PV.highScoreTxt, `${saved.best ?? 0}`);
     const newBest = controls.add(PV.newBest).readPointer();
     if (!newBest.isNull()) new Il2Cpp.Object(newBest).method("SetActive").invoke(saved.best !== saved.previousBest && score === saved.best);
@@ -195,7 +234,6 @@ function setText(panel: NativePointer, offset: number, text: string): void {
     if (!p.isNull()) new Il2Cpp.Object(p).method("set_text").invoke(Il2Cpp.string(text));
 }
 
-/** 게임의 등급 문자열. TaskStageTarget.GetCustomStageEvalute(정확도, FC) → KeyValuePair<string,int>의 key. */
 function grade(record: PlayRecord): string | null {
     const target = gameClass("Assets.Scripts.GameCore.HostComponent.TaskStageTarget").method<Il2Cpp.Object>("get_instance").invoke();
     if (!target || target.isNull()) return null;
@@ -218,7 +256,6 @@ function showRecord(panel: NativePointer): void {
         if (!fc.isNull()) new Il2Cpp.Object(fc).method("SetActive").invoke(false);
         return;
     }
-    // 풀콤보면 콤보에 들어가는 노트 수(하트·음표 제외)를 넘을 수 없다 (PC FormatCombo).
     const comboNotes = Math.max(0, record.noteCount - record.hearts - record.blueNotes);
     const combo = record.isFullCombo && comboNotes > 0 ? Math.min(record.maxCombo || comboNotes, comboNotes) : record.maxCombo;
     setText(panel, PR.txtScore, `${record.score}`);

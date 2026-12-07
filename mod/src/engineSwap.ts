@@ -9,7 +9,7 @@
 // 원래(잘린) libunity면 아무것도 하지 않는다: 디스크의 libunity.so 크기가 도너와 같고, 주소의 첫 16바이트가
 // 도너 파일과 같을 때만 건다. 주소는 도너 디버그 심볼(Symbols/arm64-v8a/libunity.sym.so)에서 얻었다.
 import { log } from "./log.js";
-import { regularFileSize } from "./native.js";
+import { hexBytes, regularFileSize } from "./native.js";
 import { onFrame } from "./frame.js";
 
 const DONOR_SIZE = 23354000;                       // Release/Libs/arm64-v8a/libunity.so, SHA-256 50268324…
@@ -23,11 +23,6 @@ let swapped = false;
 /** 지금 프로세스가 교체한(자르지 않은) 엔진으로 돌고 있는지. */
 export function isFullEngine(): boolean { return swapped; }
 
-function hex(p: NativePointer, n: number): string {
-    const b = new Uint8Array(p.readByteArray(n)!);
-    return Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
-}
-
 export function installEngineSwap(): void {
     const unity = Process.findModuleByName("libunity.so");
     if (!unity) { log({ t: "engine-swap", error: "libunity.so not loaded" }); return; }
@@ -37,7 +32,7 @@ export function installEngineSwap(): void {
         return;
     }
     const target = unity.base.add(SCRIPTING_METHOD_INVOKE);
-    const head = hex(target, 16);
+    const head = hexBytes(target, 16);
     if (head !== PROLOGUE) {
         log({ t: "engine-swap", full: true, error: "prologue mismatch", head });
         return;

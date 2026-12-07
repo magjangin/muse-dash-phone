@@ -38,6 +38,46 @@ export function readIl2CppString(p: NativePointer): string | null {
     return p.add(0x14).readUtf16String(p.add(0x10).readS32());
 }
 
+/** 힙 할당 없이 Il2CppString == "in" 여부를 검사한다. */
+export function isIl2CppStringIn(p: NativePointer): boolean {
+    return !p.isNull() && p.add(0x10).readS32() === 2 && p.add(0x14).readU32() === 0x006e0069;
+}
+
+/** 힙 할당 없이 Il2CppString 이 "hwa_" 로 시작하는지 검사한다. */
+export function startsWithHwa(p: NativePointer): boolean {
+    return !p.isNull() && p.add(0x10).readS32() >= 4
+        && p.add(0x14).readU32() === 0x00770068
+        && p.add(0x18).readU32() === 0x005f0061;
+}
+
+/** 힙 할당 없이 Il2CppString 이 "scene_" 로 시작하는지 검사한다 (예: "scene_01"). */
+export function startsWithScenePrefix(p: NativePointer): boolean {
+    return !p.isNull() && p.add(0x10).readS32() >= 7
+        && p.add(0x14).readU32() === 0x00630073
+        && p.add(0x18).readU32() === 0x006e0065
+        && p.add(0x1c).readU32() === 0x005f0065;
+}
+
+/** 힙 할당 없이 Il2CppString 이 "_music" 으로 끝나는지 검사한다. */
+export function endsWithMusicUtf16(p: NativePointer): boolean {
+    if (p.isNull()) return false;
+    const len = p.add(0x10).readS32();
+    if (len < 6) return false;
+    const tail = p.add(0x14 + (len - 6) * 2);
+    return tail.readU32() === 0x006d005f
+        && tail.add(4).readU32() === 0x00730075
+        && tail.add(8).readU32() === 0x00630069;
+}
+
+export function hexBytes(p: NativePointer, n: number): string {
+    const b = new Uint8Array(p.readByteArray(n)!);
+    return Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+}
+
+export function safeFileName(name: string): string {
+    return name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_");
+}
+
 // 우리가 만든 문자열은 모드가 쓴 구조체(노트 배열) 안에서만 참조된다. 쓰기 장벽 없이 넣으므로 GC가 놓치지 않게 고정해 둔다.
 const pinned = new Map<string, NativePointer>();
 
@@ -99,7 +139,12 @@ export function listDir(path: string): DirEntry[] {
 }
 
 const statNative = new NativeFunction(libc.getExportByName("stat"), "int", ["pointer", "pointer"]);
+const renameNative = new NativeFunction(libc.getExportByName("rename"), "int", ["pointer", "pointer"]);
 const statBuf = Memory.alloc(256);
+
+export function renameFile(from: string, to: string): number {
+    return renameNative(Memory.allocUtf8String(from), Memory.allocUtf8String(to)) as number;
+}
 
 /** 일반 파일 크기(바이트). 없거나 폴더면 -1. bionic arm64 struct stat: st_mode @16, st_size @48, st_mtim @88. */
 export function regularFileSize(path: string): number {

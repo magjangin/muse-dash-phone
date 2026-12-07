@@ -15,18 +15,19 @@ PC 모드 [muse-dash-test](https://github.com/magjangin/muse-dash-test)(MelonLoa
 - **가상 곡 `1999-N` 시스템** — 곡 폴더 하나가 곡 하나. 제목·작곡가·레벨 디자이너·난이도·**자켓**·**미리듣기**까지 완벽하게 표시됩니다.
 - **BMS → 노트 주입** — PC 모드 BMS 파서·WAV 규칙 완전 호환. 일반 노트, 롱노트(홀드), 샌드백(연타), 동시치기, 고스트, 하트, 음표, dt(선행 표시 시간) 완벽 지원.
 - **오토 플레이 (AutoPlay)** — 수면 린 연출과 함께 전 구간 완벽 자동 연주 지원.
-- **강제 퍼펙트 & 올퍼펙트 연출 (All-Perfect)** — 모든 타격 판정을 PERFECT로 승격시키며, 클리어 승리 화면에서 "ALL PERFECT !" 황금 배너 연출 제공.
+- **강제 퍼펙트 & 올퍼펙트 연출 (All-Perfect)** — 모든 타격 판정을 PERFECT로 승격시키며, 클리어 승리 화면에서 "ALL PERFECT !" 황금 배너 연출 제공. AP는 풀콤보에 Great·Miss·Cool이 모두 0이고 정확도가 100%일 때만 인정합니다(아무것도 치지 않은 판은 AP가 아님).
 - **BGA 배경 비디오 재생 (엔진 교체 APK 필요)** — 게임 빌드에서 잘려 나간 Unity 비디오 모듈을, 같은 버전(2019.4.41f1)의 자르지 않은 Unity 런타임 `libunity.so`로 바꾼 APK에서 되살려 곡 폴더 `.mp4`를 노트 뒤 배경에 깝니다(PC와 같은 모양, 피버 중에도 유지, BGM과 평균 8~9 ms). 이 저장소의 설치 스크립트·릴리스 mod.js만으로는 엔진이 바뀌지 않아 BGA는 꺼진 채로 동작합니다. 원리: [docs/paper_video_module_transplant.md](docs/paper_video_module_transplant.md).
 - **피버 충전 제어 (Fever)** — `피버충전금지` 옵션으로 피버 발동 차단 가능.
 - **본곡 BGM & 고정밀 싱크** — 곡 폴더의 `music.ogg` 재생. 실측 음악 − 게임 시계 **+0.008초** 싱크.
 - **보스 스왑 & 씬 전환** — BMS 첫 보스 자동 선택 및 중간 보스 스왑(`swap:<보스>:<씬>`), 씬 변경 시 누락되는 **판정 과녁 고리(HitPoints)** 자동 복원.
 - **정확도 & 진행바 동기화** — 커스텀 곡 실제 노트 수 기준 정확도 산출, 게임 시계 ÷ 곡 길이로 매 프레임 진행바를 그리고 곡이 끝나면 끝까지 채움.
-- **커스텀 곡 최고 기록** — 곡·난이도별 최고 점수·등급·콤보·정확도·클리어 수를 `files/record/`에 따로 저장해 준비 화면과 승리 화면에 표시합니다(게임 세이브는 건드리지 않음, 자동 연주는 기록하지 않음).
+- **커스텀 곡 최고 기록** — 곡·난이도별 최고 점수·등급·콤보·정확도·클리어 수를 `files/record/`에 따로 저장해 준비 화면과 승리 화면에 표시합니다(게임 세이브는 건드리지 않음, 자동 연주는 기록하지 않음). 채보를 바꾸면 옛 채보의 기록은 `files/record/archive/`에 보관되고, 그 채보로 되돌리면 기록이 이어집니다.
+- **텍스트 인코딩 자동 판별** — `hwa info.txt`·BMS·`config.txt`를 UTF-8(BOM 포함)·UTF-16뿐 아니라 메모장 'ANSI'(CP949)와 일본 BMS(Shift-JIS)로 저장한 파일도 읽습니다.
 - **크리스마스 배경·보스** — 곡 `hwa info.txt`에 `크리스마스 배경 = 활성화`를 쓰면 5번 씬이 날짜와 상관없이 크리스마스 판(`scene_05_christmas`)과 크리스마스 보스로 바뀝니다. 공식 곡까지 바꾸려면 설정의 `강제크리스마스`.
 - **체력바 글자** — 커스텀 곡 배틀에서는 체력바의 `250/250` 자리에 `made in 화영왕`이 표시됩니다(공식 곡은 그대로).
 - **커스텀 Spine 스킨** — `files/skin test/character/`(캐릭터·고스트, 모든 곡)와 `files/skin test/note/`(노트, 크리스마스 곡만)에 Spine 3.8 JSON 세트(`이름.json`·`.atlas`·`.png`)를 넣으면 배틀에서 씌웁니다. 아래 "커스텀 스킨 넣기" 참고.
 - **전역 설정 시스템 (`save custom key/config.txt`)** — 게임을 끄지 않고도 텍스트 파일 수정으로 오토, 올퍼펙트, 피버 등을 실시간 온/오프 가능 (핫리로드).
-- **안전장치** — 점수 업로드 및 클라우드 세이브 요청을 완벽 차단하여 계정 정지 위험을 방지합니다.
+- **안전장치** — 점수 업로드 및 클라우드 세이브 요청을 완벽 차단하여 계정 정지 위험을 방지합니다. 게임 세이브를 저장하기 직전에 가상 곡 흔적(최고 기록·클리어 목록·최근 곡 등)을 지워, 모드를 빼도 세이브에 없는 곡이 남지 않습니다.
 
 ---
 
@@ -232,27 +233,28 @@ adb shell cat /sdcard/Android/data/com.prpr.musedash.mod/files/mod.log
 
 ```text
 mod/                 TypeScript 모드 소스 (npm run build → dist/mod.js)
+  test/              순수 규칙 오프라인 검사 (mod/ 에서 node test/rules.test.mjs)
   src/bms/           BMS 파서 및 #WAV 규격 분석
-  src/hwa/           곡 폴더 탐색, info.txt 파서, 난이도별 채보, 비서 앱 동기화
+  src/hwa/           곡 폴더 탐색, info.txt 파서, 난이도별 채보, 비서 앱 동기화, 텍스트 인코딩 판별
   src/chart/         노트 주입 엔진
   src/config.ts      전역 설정 파일(config.txt) 관리 및 핫리로드
   src/autoplay.ts    오토플레이 로직
   src/allPerfect.ts  올퍼펙트 판정 승격 및 황금 배너 연출
   src/videoBga.ts    Unity VideoPlayer BGA (엔진 교체 APK에서만, 노트 뒤 배경)
   src/engineSwap.ts  엔진 교체 APK의 빈 C# 콜백 건너뛰기 가드
-  src/bgaProbe.ts    BGA 가능성 진단 도구 (프로덕션 비활성화)
-  src/bga.ts         MediaPlayer 오버레이 BGA (꺼 둠)
   src/fever.ts       피버 충전 제어
-  src/battle/        보스 스왑(boss), 씬·타이머(scene), offset·노트 싱크(sync), 정확도(accuracy)
+  src/battle/        보스 스왑(boss), 씬·타이머(scene), offset·노트 싱크(sync), 정확도(accuracy), AP 판정(apRule)
   src/ghost.ts       고스트 노트 알파 보정
   src/hitpoints.ts   판정 과녁 고리 씬 복원기
   src/progress.ts    진행바 동기화
   src/hpText.ts      체력바 글자 "made in 화영왕" (커스텀 곡)
   src/records.ts     커스텀 곡 최고 기록 저장·표시 (files/record/)
+  src/recordArchive.ts  채보별 기록 보관 규칙 (files/record/archive/)
   src/safety.ts      온라인 차단 및 세이브 안전장치
+  src/saveCleanRules.ts 세이브에서 지울 가상 곡 목록·정리 시점 규칙
   src/christmas.ts   크리스마스 배경·보스 (곡 옵션, 강제크리스마스)
   src/spine/         커스텀 Spine 스킨 (캐릭터·노트: 파일 검사, 에셋 만들기, 훅)
-  src/tag/           '실험 모드' 태그·가상 앨범·가상 곡·커버
+  src/tag/           '실험 모드' 태그·가상 앨범·가상 곡·커버, 목록 갱신 규칙(refreshRules)
   src/audio/         커스텀 곡 미리듣기·본곡 오디오 클립 (OGG 길이, 클립 조립)
   src/cacheRestore.ts  patch OBB tar 캐시 무인 복원
   src/probe.ts       빌드별 RVA 일치 여부 검증 (버전 가드)
@@ -261,7 +263,7 @@ mod/                 TypeScript 모드 소스 (npm run build → dist/mod.js)
   src/watchdog.ts    프레임 멈춤 감시 및 스레드 백트레이스 덤프
   src/log.ts         mod.log 기록, feature guard, NativeCallback GC 고정
   src/native.ts      Decimal, libc stat/readdir, 고정 Il2Cpp 문자열, µs 시계
-  src/il2cpp.ts      IL2CPP 클래스 찾기 등 공용 헬퍼
+  src/il2cpp.ts      IL2CPP 클래스 조회 캐시, Unity Object 생성·생존 확인 등 공용 헬퍼
 install/             PC용 원클릭 자동 설치 스크립트 (install.bat, install.ps1)
 gadget/              Frida Gadget 설정 (Script 모드)
 docs/                상세 분석 및 문서

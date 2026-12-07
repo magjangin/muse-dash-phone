@@ -3,7 +3,7 @@
 // 따옴표 변형(’ ＇ ` ´)도 표준 '로 바꾼다. 대소문자는 원문 그대로 둔다(DON ' T → DON'T).
 
 const APOSTROPHES = /['’＇`´]/;
-const NEGATIVE = /\b([A-Za-z]+?n)\s*['’＇`´]\s*(t)\b/gi;
+const NEGATIVE = /\b([A-Za-z]+n)\s*['’＇`´]\s*(t)\b/gi;
 const SUFFIX = /\b([A-Za-z]+)\s*['’＇`´]\s*(re|ve|ll|d|m|s)\b/gi;
 
 export function normalizeEnglishContractions(text: string): string;

@@ -3,7 +3,8 @@
 //       2순위 <앱 files>/save custom key/config.txt
 // 지원 항목: 오토플레이, 강제퍼펙트, 피버충전금지, 시네마, 고스트노트보이기, 강제크리스마스
 import { MOD_DIR, log, guard } from "./log.js";
-import { readText, fileExists, fileStamp, makeDir } from "./native.js";
+import { fileExists, fileStamp, makeDir } from "./native.js";
+import { readUserText } from "./hwa/textFile.js";
 import { setGlobalAutoPlay } from "./autoplay.js";
 import { setForcePerfect } from "./allPerfect.js";
 import { setGlobalBlockFever } from "./fever.js";
@@ -116,7 +117,7 @@ function reloadConfig(): void {
         if (publicStamp !== null && publicStamp !== deniedPublicStamp) {
             if (lastActivePath === PUBLIC_CONFIG_PATH && publicStamp === lastFileStamp) return;
             try {
-                text = readText(PUBLIC_CONFIG_PATH);
+                text = readUserText(PUBLIC_CONFIG_PATH);
                 activePath = PUBLIC_CONFIG_PATH;
                 stamp = publicStamp;
             } catch (_) {
@@ -130,7 +131,7 @@ function reloadConfig(): void {
             stamp = fileStamp(CONFIG_PATH);
             if (stamp === null) return;
             if (lastActivePath === CONFIG_PATH && stamp === lastFileStamp) return;
-            text = readText(CONFIG_PATH);
+            text = readUserText(CONFIG_PATH);
         }
 
         lastActivePath = activePath;

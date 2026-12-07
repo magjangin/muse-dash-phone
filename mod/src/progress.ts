@@ -11,12 +11,13 @@
 // Android는 그 클립이 곧 커스텀 OGG를 디코드한 것이라 같은 시계·같은 분모를 쓰면 End 순간 정확히 100%가 된다.
 // 예전엔 max(OGG, 마지막 노트)를 분모로 쓰고, isInGame이 꺼지면(End 예약 순간) 갱신을 멈춰서 다 차기 전에 멈출 수 있었다.
 // 게임 시계(Stopwatch)는 음악 시작 전엔 지난 배틀 값이 남을 수 있어 FixedOffset(게임이 음악을 시작) 뒤에만 쓴다.
-import { keepCallback, log } from "./log.js";
+import { log } from "./log.js";
 import { battleSerial, battleSong, progressDuration } from "./customChart.js";
 import { onFrame } from "./frame.js";
 import { gameClass } from "./il2cpp.js";
 import { nowUs } from "./native.js";
 import { perfMark } from "./perf.js";
+import { keepCallback } from "./log.js";
 
 let stagePtr: NativePointer | null = null;
 let stageSerial = -1;
@@ -77,9 +78,7 @@ export function installProgress(): void {
         try {
             const r = customProgress();
             if (r !== null) return r;
-        } catch (e) {
-            log({ t: "progress-error", where: "GetTimeProgress", error: `${e}` });
-        }
+        } catch (_) { /* 폴백 */ }
         return getTimeProgressOriginal(self, method) as number;
     }, "float", ["pointer", "pointer"])));
 
@@ -91,9 +90,7 @@ export function installProgress(): void {
         try {
             const r = customProgress();
             if (r !== null) next = r;
-        } catch (e) {
-            log({ t: "progress-error", where: "MusicProgressInit", error: `${e}` });
-        }
+        } catch (_) { /* 폴백 */ }
         setterOriginal(self, next, method);
     }, "void", ["pointer", "float", "pointer"])));
 

@@ -16,27 +16,23 @@ export interface BmsWavInfo {
 
 const DT = /_dt([0-9]+(?:\.[0-9]+)?)(?:\.wav)?$/i;
 const UID = /^([0-9]{6})/;
+const BOSS_NAME_RE = /([0-9]{4}_boss)/i;
+const BOSS_SCENE_RE = /(?:^|[^a-z0-9])(?:scene|sc|s)([0-9]{1,2})(?:[^0-9]|$)/i;
+const HUMAN_LABEL_RE = /[^\x00-\x7F]|\s|[()[\]]/;
 
 // 보스를 동반한 발사체/톱니 노트에서 _dt 선언이 없을 때 쓰는 기본 선행 표시 시간.
-const BOSS_PROJECTILE_DEFAULT_DT = 0.7;
+export const BOSS_PROJECTILE_DEFAULT_DT = 0.7;
 
-// uid 앞 4자리 → (NoteType, 키 오디오) 접두사 우선 매핑
 const UID_PREFIX_NOTE_TYPE = new Map<string, [number, string | undefined]>([
-    ["0002", [6, "sfx_hp"]],    // HP / 하트
-    ["0003", [7, "sfx_score"]], // 음표
-    ["0004", [9, undefined]]    // 씬 전환 토글 (xx=04 샌드백과 충돌해 접두사로 먼저 분류)
+    ["0002", [6, "sfx_hp"]],
+    ["0003", [7, "sfx_score"]],
+    ["0004", [9, undefined]]
 ]);
 
-// uid xx(3~4번째 자리) → NoteType
 const XX_NOTE_TYPE = new Map<string, number>([
-    ["02", 3], // 홀드
-    ["03", 2], // 장애물 / 보스 톱니
-    ["04", 8], // 샌드백(연타)
-    ["09", 2], // 보스 톱니
-    ["17", 4]  // 고스트
+    ["02", 3], ["03", 2], ["04", 8], ["09", 2], ["17", 4]
 ]);
 
-// xxyy → (보스 액션, 전환) — xx=01 보스 전환 표
 const XXYY_TRANSITION = new Map<string, [string, string | undefined]>([
     ["0101", ["in", "in"]],
     ["0102", ["out", "out"]],
@@ -48,7 +44,6 @@ const XXYY_TRANSITION = new Map<string, [string, string | undefined]>([
     ["0114", ["multi_atk_48_end", undefined]]
 ]);
 
-// xxyy → 보스 액션 — 발사체/톱니 자동 매핑
 const XXYY_PROJECTILE_ACTION = new Map<string, string>([
     ["0601", "boss_far_atk_1_R"], ["0902", "boss_far_atk_1_R"], ["0903", "boss_far_atk_1_R"],
     ["0604", "boss_far_atk_1_L"], ["0906", "boss_far_atk_1_L"],
@@ -59,9 +54,14 @@ const XXYY_PROJECTILE_ACTION = new Map<string, string>([
 ]);
 
 function stripExtension(name: string): string {
-    const base = name.replace(/^.*[\\/]/, "");
+    const slash = Math.max(name.lastIndexOf("/"), name.lastIndexOf("\\"));
+    const base = slash >= 0 ? name.slice(slash + 1) : name;
     const dot = base.lastIndexOf(".");
-    return dot > 0 ? base.substring(0, dot) : base;
+    return dot > 0 ? base.slice(0, dot) : base;
+}
+
+export function isProjectileXx(xx: string | null | undefined): boolean {
+    return xx === "06" || xx === "07" || xx === "08";
 }
 
 export function parseWavName(wavName: string): BmsWavInfo | null {
@@ -70,23 +70,22 @@ export function parseWavName(wavName: string): BmsWavInfo | null {
     const name = stripExtension(wavName);
 
     const uidMatch = UID.exec(name);
-    if (uidMatch) {
-        info.uid = uidMatch[1];
-        info.prefabName = normalizePrefabName(name, info.uid);
-    }
+    if (uidMatch) info.uid = uidMatch[1];
+
     const dtMatch = DT.exec(name);
     if (dtMatch) {
         const dt = parseFloat(dtMatch[1]);
         if (!isNaN(dt)) info.dt = Math.round(dt * 1000) / 1000;
-        info.prefabName = normalizePrefabName(name, info.uid);
     }
 
     const lower = name.toLowerCase();
+    if (uidMatch || dtMatch) info.prefabName = normalizePrefabName(name, lower, info.uid);
+
     let typeResolvedFromUid = false;
     if (info.uid && info.uid.length === 6) {
-        const xx = info.uid.substr(2, 2);
-        const xxyy = info.uid.substr(2, 4);
-        const prefix = UID_PREFIX_NOTE_TYPE.get(info.uid.substr(0, 4));
+        const xx = info.uid.slice(2, 4);
+        const xxyy = info.uid.slice(2, 6);
+        const prefix = UID_PREFIX_NOTE_TYPE.get(info.uid.slice(0, 4));
         if (prefix) {
             info.noteType = prefix[0];
             info.keyAudio = prefix[1];
@@ -98,23 +97,22 @@ export function parseWavName(wavName: string): BmsWavInfo | null {
         if (XXYY_TRANSITION.has(xxyy)) typeResolvedFromUid = true;
         applyBossTransitionFromXxyy(info, xxyy);
 
-        if (xx === "06" || xx === "07" || xx === "08" || xx === "09") typeResolvedFromUid = true;
+        if (isProjectileXx(xx) || xx === "09") typeResolvedFromUid = true;
         applyBossProjectileAction(info, lower, xx, xxyy);
     }
     applyFallbackNoteType(info, lower, name, typeResolvedFromUid);
     return info;
 }
 
-/** 보스 발사체(xx=06/07/08)의 속도 2·3 uid를 같은 레인의 속도 1 xxyy로 바꾼다(yy 02·03 → 01, 05·06 → 04). 톱니(09)는 그대로. */
 function speedOneProjectileXxyy(xx: string, xxyy: string): string {
-    if (xx !== "06" && xx !== "07" && xx !== "08") return xxyy;
-    const yy = parseInt(xxyy.substr(2, 2), 10);
+    if (!isProjectileXx(xx)) return xxyy;
+    const yy = parseInt(xxyy.slice(2, 4), 10);
     if (isNaN(yy) || yy < 1 || yy > 6) return xxyy;
     return xx + (yy <= 3 ? "01" : "04");
 }
 
 function applyBossProjectileAction(info: BmsWavInfo, lower: string, xx: string, xxyy: string): void {
-    const projectile = xx === "06" || xx === "07" || xx === "08";
+    const projectile = isProjectileXx(xx);
     const gear = xx === "09";
     if (!projectile && !gear) return;
 
@@ -126,17 +124,15 @@ function applyBossProjectileAction(info: BmsWavInfo, lower: string, xx: string, 
             const mapped = XXYY_PROJECTILE_ACTION.get(speedOneProjectileXxyy(xx, xxyy));
             if (mapped) info.bossAction = mapped;
         }
-        // 선언된 _dt를 덮지 않는다. 선언이 없을 때만 보스 전조 시간 0.7초.
         if (info.dt < 0) info.dt = BOSS_PROJECTILE_DEFAULT_DT;
     } else {
         info.bossAction = "";
     }
 }
 
-/** 이름 기반 노트 타입 추정 — uid로 타입이 안 정해졌을 때만 쓰는 폴백. 보스 표식(boss_swap/out/in)은 항상 존중. */
 function applyFallbackNoteType(info: BmsWavInfo, lower: string, name: string, typeResolvedFromUid: boolean): void {
     if (info.uid && info.uid.startsWith("0004")) {
-        info.noteType = 9; // 씬 전환
+        info.noteType = 9;
         return;
     }
     if (lower.includes("boss_swap")) {
@@ -162,49 +158,37 @@ function applyFallbackNoteType(info: BmsWavInfo, lower: string, name: string, ty
     }
     if (typeResolvedFromUid) return;
 
-    const xx = info.uid ? info.uid.substr(2, 2) : null;
-    if (lower.includes("heart") || lower.includes("hp") || info.uid?.startsWith("0002")) {
+    if (lower.includes("heart") || lower.includes("hp")) {
         info.noteType = 6;
         info.keyAudio = "sfx_hp";
-    } else if (lower.includes("score") || lower.includes("note") || info.uid?.startsWith("0003")) {
+    } else if (lower.includes("score") || lower.includes("note")) {
         info.noteType = 7;
         info.keyAudio = "sfx_score";
-    } else if (lower.includes("sandbag") || xx === "04") {
+    } else if (lower.includes("sandbag")) {
         info.noteType = 8;
-    } else if (lower.includes("hold") || lower.includes("long") || xx === "02") {
+    } else if (lower.includes("hold") || lower.includes("long")) {
         info.noteType = 3;
-    } else if (xx === "17") {
-        info.noteType = 4;
     }
 }
 
 function applyBossTargetFromName(info: BmsWavInfo, name: string): void {
-    const boss = /([0-9]{4}_boss)/i.exec(name);
+    const boss = BOSS_NAME_RE.exec(name);
     if (boss) info.bossName = boss[1].toLowerCase();
-    const scene = /(?:^|[^a-z0-9])(?:scene|sc|s)[_-]?([0-9]{1,2})(?=$|[^0-9])/i.exec(name);
+    const scene = BOSS_SCENE_RE.exec(name);
     if (scene) info.bossScene = parseInt(scene[1], 10);
-    if (!info.bossName && info.uid && info.uid.length >= 2) info.bossName = info.uid.substr(0, 2) + "01_boss";
+    if (!info.bossName && info.uid && info.uid.length >= 2) info.bossName = info.uid.slice(0, 2) + "01_boss";
     if (info.bossScene < 0 && info.uid && info.uid.length >= 2) {
-        const s = parseInt(info.uid.substr(0, 2), 10);
+        const s = parseInt(info.uid.slice(0, 2), 10);
         if (!isNaN(s)) info.bossScene = s;
     }
 }
 
-function normalizePrefabName(name: string, uid?: string): string | undefined {
+function normalizePrefabName(name: string, lower: string, uid?: string): string | undefined {
     if (!name || name.trim().length === 0) return uid;
-    let prefab = name;
-    const dtIdx = prefab.toLowerCase().indexOf("_dt");
-    if (dtIdx > 0) prefab = prefab.substring(0, dtIdx);
+    const dtIdx = lower.indexOf("_dt");
+    const prefab = dtIdx > 0 ? name.slice(0, dtIdx) : name;
     if (!uid) return prefab;
-    if (containsHumanLabel(prefab)) return uid;
-    return prefab;
-}
-
-function containsHumanLabel(text: string): boolean {
-    for (const ch of text) {
-        if (ch.charCodeAt(0) > 127 || /\s/.test(ch) || "()[]".includes(ch)) return true;
-    }
-    return false;
+    return HUMAN_LABEL_RE.test(prefab) ? uid : prefab;
 }
 
 function applyBossTransitionFromXxyy(info: BmsWavInfo, xxyy: string): void {
@@ -215,9 +199,9 @@ function applyBossTransitionFromXxyy(info: BmsWavInfo, xxyy: string): void {
     info.bossAction = entry[0];
     if (entry[1] !== undefined) info.bossTransition = entry[1];
     if (info.uid && info.uid.length >= 2) {
-        if (!info.bossName) info.bossName = info.uid.substr(0, 2) + "01_boss";
+        if (!info.bossName) info.bossName = info.uid.slice(0, 2) + "01_boss";
         if (info.bossScene < 0) {
-            const s = parseInt(info.uid.substr(0, 2), 10);
+            const s = parseInt(info.uid.slice(0, 2), 10);
             if (!isNaN(s)) info.bossScene = s;
         }
     }

@@ -5,7 +5,7 @@
 // tar는 JS로 직접 푼다: libc system()으로 toybox tar를 부르면 Frida가 붙은 프로세스의 fork 자식이 exec 전에 멈춘다(실측).
 import Java from "frida-java-bridge";
 import { MOD_DIR, PACKAGE, log } from "./log.js";
-import { fileExists, listDir, makeDir } from "./native.js";
+import { fileExists, listDir, makeDir, regularFileSize } from "./native.js";
 
 const VERSION_CODE = 632;
 const PACK = `/storage/emulated/0/Android/obb/${PACKAGE}/patch.${VERSION_CODE}.${PACKAGE}.obb`;
@@ -56,21 +56,6 @@ function makeDirs(path: string): void {
     }
 }
 
-function fileSize(path: string): number {
-    if (!fileExists(path)) return -1;
-    try {
-        const f = new File(path, "rb");
-        try {
-            f.seek(0, File.SEEK_END);
-            return f.tell();
-        } finally {
-            f.close();
-        }
-    } catch (_) {
-        return -1;
-    }
-}
-
 // GNU/ustar tar(폴더 '5'와 일반 파일 '0'만 씀)를 dest 아래로 푼다.
 // 같은 크기 파일이 이미 있으면 건너뛴다: 캐시가 있는 기기에 업데이트로 patch OBB가 처음 들어오면 표시(MARKER)가 없어
 // 2 GB를 전부 다시 써서 첫 실행이 약 2분 검은 화면이었다(2026-11-01 실측 126초).
@@ -93,20 +78,23 @@ function extractTar(pack: string, dest: string): { files: number; bytes: number;
             const path = `${dest}/${name.replace(/\/+$/, "")}`;
             if (type === 0x35) {
                 makeDirs(path);
-            } else if ((type === 0x30 || type === 0) && fileSize(path) === size) {
+            } else if ((type === 0x30 || type === 0) && regularFileSize(path) === size) {
                 skip(size);
                 kept++;
             } else if (type === 0x30 || type === 0) {
                 makeDirs(path.substring(0, path.lastIndexOf("/")));
                 const out = new File(path, "wb");
-                let left = size;
-                while (left > 0) {
-                    const chunk = input.readBytes(Math.min(left, CHUNK));
-                    if (chunk.byteLength === 0) throw new Error(`truncated: ${name}`);
-                    out.write(chunk);
-                    left -= chunk.byteLength;
+                try {
+                    let left = size;
+                    while (left > 0) {
+                        const chunk = input.readBytes(Math.min(left, CHUNK));
+                        if (chunk.byteLength === 0) throw new Error(`truncated: ${name}`);
+                        out.write(chunk);
+                        left -= chunk.byteLength;
+                    }
+                } finally {
+                    out.close();
                 }
-                out.close();
                 files++;
                 bytes += size;
             } else {

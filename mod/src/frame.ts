@@ -4,17 +4,28 @@ import { log } from "./log.js";
 import { gameClass } from "./il2cpp.js";
 
 type FrameCallback = () => void;
-const callbacks: { name: string; fn: FrameCallback; failed: boolean }[] = [];
+const enterCallbacks: { name: string; fn: FrameCallback; failed: boolean }[] = [];
+const leaveCallbacks: { name: string; fn: FrameCallback; failed: boolean }[] = [];
 let installed = false;
 
-export function onFrame(name: string, fn: FrameCallback): void {
-    callbacks.push({ name, fn, failed: false });
+function ensureHook(): void {
     if (installed) return;
     installed = true;
     const loop = gameClass("Assets.Scripts.PeroTools.Managers.UnityGameManager").method("LoopUpdate", 0);
     Interceptor.attach(loop.virtualAddress, {
+        onEnter() {
+            for (const c of enterCallbacks) {
+                if (c.failed) continue;
+                try {
+                    c.fn();
+                } catch (e) {
+                    c.failed = true;
+                    log({ t: "frame-error", phase: "enter", name: c.name, error: `${e}` });
+                }
+            }
+        },
         onLeave() {
-            for (const c of callbacks) {
+            for (const c of leaveCallbacks) {
                 if (c.failed) continue;
                 try {
                     c.fn();
@@ -25,4 +36,14 @@ export function onFrame(name: string, fn: FrameCallback): void {
             }
         }
     });
+}
+
+export function onFrameEnter(name: string, fn: FrameCallback): void {
+    enterCallbacks.push({ name, fn, failed: false });
+    ensureHook();
+}
+
+export function onFrame(name: string, fn: FrameCallback): void {
+    leaveCallbacks.push({ name, fn, failed: false });
+    ensureHook();
 }

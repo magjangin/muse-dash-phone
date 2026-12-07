@@ -24,7 +24,6 @@ interface BpmChange {
     tick: number;
     bpm: number;
     source: string;
-    // 같은 틱에 여러 변경이 모였을 때의 적용 순서(작을수록 먼저). 기본 BPM이 0번.
     order: number;
 }
 
@@ -34,7 +33,6 @@ export interface BmsChart {
     artist?: string;
     defaultBpm: number;
     bpmDefinitions: Map<string, number>;
-    /** 키는 대문자로 저장한다(PC판 OrdinalIgnoreCase 사전과 같게). */
     metadata: Map<string, string>;
     bpmChanges: BpmChange[];
     notes: BmsNote[];
@@ -49,10 +47,12 @@ const CHANNEL_TO_LANE = new Map<number, BmsLane>([
 ]);
 
 const HEADER_BPM = /^#BPM\s+([0-9]+(?:\.[0-9]+)?)\s*$/i;
-// 표준 BMS는 "#BPM01 240"처럼 공백으로 값을 적는다. ':'/'=' 구분도 받는다.
 const BPM_ALIAS = /^#BPM([0-9A-Fa-f]{2})(?:\s*[:=]\s*|\s+)([0-9]+(?:\.[0-9]+)?)\s*$/i;
 const MEASURE_LINE = /^#(\d{3})([0-9A-Fa-f]{2})\s*:\s*([0-9A-Za-z\s]+)$/i;
 const METADATA = /^#([A-Za-z0-9_]+)\s+(.+)$/;
+const WAV_ID_RE = /^[0-9A-Z]+$/;
+const WHITESPACE_RE = /\s/;
+const WHITESPACE_ALL_RE = /\s+/g;
 
 interface RawMeasureEvent { measure: number; channel: number; data: string; }
 
@@ -69,39 +69,40 @@ export function parseBms(text: string, sourcePath: string | null = null): BmsCha
 
     for (const rawLine of text.split(/\r?\n/)) {
         const trimmed = rawLine.trim();
-        if (trimmed.length === 0 || isCommentLine(trimmed)) continue;
+        if (trimmed.length === 0 || trimmed.charCodeAt(0) !== 35) continue;   // '#' 로 시작하는 줄만 유효
 
-        // 마디·BPM 줄은 뒤 주석을 떼고 읽는다. 곡 정보는 자유 텍스트라 떼지 않은 줄을 쓴다.
-        const line = stripComments(trimmed).trim();
-
-        let m = MEASURE_LINE.exec(line);
-        if (m && m[3].trim().length > 0) {
-            events.push({ measure: parseInt(m[1], 10), channel: parseInt(m[2], 16), data: normalizeHexData(m[3]) });
-            continue;
-        }
-        m = HEADER_BPM.exec(line);
-        if (m) {
-            const bpm = parseFloat(m[1]);
-            // #BPM 0을 받으면 60/0으로 모든 노트 시간이 무한대가 된다.
-            if (bpm > 0) defaultBpm = bpm; else sawNonPositiveHeaderBpm = true;
-            continue;
-        }
-        m = BPM_ALIAS.exec(line);
-        if (m) {
-            chart.bpmDefinitions.set(m[1].toUpperCase(), parseFloat(m[2]));
-            continue;
-        }
-        if (trimmed.startsWith("#")) {
-            m = METADATA.exec(trimmed);
+        const c1 = trimmed.charCodeAt(1);
+        // 마디 줄(#000xx:...)은 첫 글자 뒤가 숫자('0'..'9')
+        if (c1 >= 48 && c1 <= 57) {
+            const line = stripComments(trimmed).trim();
+            const m = MEASURE_LINE.exec(line);
+            if (m && m[3].trim().length > 0) {
+                events.push({ measure: parseInt(m[1], 10), channel: parseInt(m[2], 16), data: normalizeHexData(m[3]) });
+                continue;
+            }
+        } else if (c1 === 66 || c1 === 98) {   // 'B' 또는 'b': #BPM / #BPMxx
+            const line = stripComments(trimmed).trim();
+            let m = HEADER_BPM.exec(line);
             if (m) {
-                const key = m[1].trim().toUpperCase();
-                // PC처럼 메타데이터 값 전부에 영문 축약형 공백 교정을 건다(dc5e804). 따옴표가 없으면 그대로.
-                const value = normalizeEnglishContractions(m[2].trim());
-                if (key && value) {
-                    chart.metadata.set(key, value);
-                    if (key === "TITLE") chart.title = value;
-                    else if (key === "ARTIST") chart.artist = value;
-                }
+                const bpm = parseFloat(m[1]);
+                if (bpm > 0) defaultBpm = bpm; else sawNonPositiveHeaderBpm = true;
+                continue;
+            }
+            m = BPM_ALIAS.exec(line);
+            if (m) {
+                chart.bpmDefinitions.set(m[1].toUpperCase(), parseFloat(m[2]));
+                continue;
+            }
+        }
+
+        const m = METADATA.exec(trimmed);
+        if (m) {
+            const key = m[1].trim().toUpperCase();
+            const value = normalizeEnglishContractions(m[2].trim());
+            if (key && value) {
+                chart.metadata.set(key, value);
+                if (key === "TITLE") chart.title = value;
+                else if (key === "ARTIST") chart.artist = value;
             }
         }
     }
@@ -109,11 +110,16 @@ export function parseBms(text: string, sourcePath: string | null = null): BmsCha
     chart.defaultBpm = defaultBpm;
     const noteCellWidth = detectWavCellWidth(chart.metadata);
     const bpmChanges: BpmChange[] = [{ tick: 0, bpm: defaultBpm, source: "default", order: 0 }];
+    const notes: BmsNote[] = [];
 
     let sawDirectBpmChannel = false;
     for (const evt of events) {
         if (evt.channel === 0x08) addBpmReferenceChanges(evt, chart.bpmDefinitions, bpmChanges);
         else if (evt.channel === 0x03) sawDirectBpmChannel = true;
+        else {
+            const lane = CHANNEL_TO_LANE.get(evt.channel);
+            if (lane !== undefined) addNoteEvents(evt, lane, notes, noteCellWidth);
+        }
     }
     if (sawDirectBpmChannel) {
         chart.warnings.push(`채널 03(직접 BPM 변경)은 지원하지 않아 무시했습니다: ${sourcePath ?? "(경로 없음)"}. '#BPMxx nnn' 선언과 채널 08로 적어 주세요.`);
@@ -122,18 +128,9 @@ export function parseBms(text: string, sourcePath: string | null = null): BmsCha
         chart.warnings.push(`0 이하인 #BPM 줄을 무시했습니다 (적용 BPM: ${defaultBpm}): ${sourcePath ?? "(경로 없음)"}.`);
     }
 
-    const notes: BmsNote[] = [];
-    for (const evt of events) {
-        const lane = CHANNEL_TO_LANE.get(evt.channel);
-        if (lane === undefined) continue;
-        addNoteEvents(evt, lane, notes, noteCellWidth);
-    }
-
-    // 같은 틱이면 선언 순서대로(기본 BPM이 항상 첫 항목).
     bpmChanges.sort((l, r) => l.tick - r.tick || l.order - r.order);
     notes.sort((l, r) => l.tick - r.tick || l.channel - r.channel);
 
-    // 한 번 훑어 모든 노트 시간을 계산한다.
     let time = 0;
     let currentTick = 0;
     let currentBpm = bpmChanges[0].bpm > 0 ? bpmChanges[0].bpm : defaultBpm;
@@ -165,7 +162,7 @@ function addBpmReferenceChanges(evt: RawMeasureEvent, defs: Map<string, number>,
     for (let i = 0; i < cellCount; i++) {
         const offset = i * width;
         if (isZeroCell(evt.data, offset, width)) continue;
-        const cell = evt.data.substr(offset, width);
+        const cell = evt.data.slice(offset, offset + width);
         const bpm = defs.get(cell);
         if (bpm === undefined) continue;
         out.push({ tick: evt.measure + i / cellCount, bpm, source: `BPM${cell}`, order: out.length });
@@ -180,13 +177,13 @@ function addNoteEvents(evt: RawMeasureEvent, lane: BmsLane, out: BmsNote[], cell
         if (isZeroCell(evt.data, offset, width)) continue;
         out.push({
             measure: evt.measure, channel: evt.channel, cellIndex: i, lane,
-            rawValue: evt.data.substr(offset, width), tick: evt.measure + i / cellCount, time: 0
+            rawValue: evt.data.slice(offset, offset + width), tick: evt.measure + i / cellCount, time: 0
         });
     }
 }
 
 function getCellCount(data: string, cellWidth: number): number {
-    if (!data || data.trim().length === 0) return 0;
+    if (!data || data.length === 0) return 0;
     return Math.floor(data.length / Math.max(2, cellWidth));
 }
 
@@ -194,26 +191,19 @@ function detectWavCellWidth(metadata: Map<string, string>): number {
     let width = 2;
     for (const key of metadata.keys()) {
         if (!key.startsWith("WAV")) continue;
-        const raw = key.substring(3);
-        if (!/^[0-9A-Z]{2,4}$/.test(raw)) continue;
-        if (raw.length > width) width = raw.length;
+        const raw = key.slice(3);
+        if (raw.length > width && WAV_ID_RE.test(raw)) width = raw.length;
     }
     return width;
 }
 
 function isZeroCell(data: string, offset: number, width: number): boolean {
-    for (let i = offset; i < offset + width; i++) if (data[i] !== "0") return false;
+    for (let i = offset; i < offset + width; i++) if (data.charCodeAt(i) !== 48) return false;
     return true;
 }
 
 function normalizeHexData(data: string): string {
-    let out = "";
-    for (const ch of data) if (/[0-9A-Za-z]/.test(ch)) out += ch.toUpperCase();
-    return out;
-}
-
-function isCommentLine(trimmed: string): boolean {
-    return trimmed.startsWith("//") || trimmed.startsWith(";");
+    return WHITESPACE_RE.test(data) ? data.replace(WHITESPACE_ALL_RE, "").toUpperCase() : data.toUpperCase();
 }
 
 /** 줄 뒤 '//' 또는 ';' 주석을 먼저 나온 쪽에서 자른다. 마디·BPM 줄에만 쓴다. */
@@ -221,5 +211,5 @@ function stripComments(line: string): string {
     const slash = line.indexOf("//");
     const semi = line.indexOf(";");
     const at = slash < 0 ? semi : (semi < 0 ? slash : Math.min(slash, semi));
-    return at >= 0 ? line.substring(0, at) : line;
+    return at >= 0 ? line.slice(0, at) : line;
 }

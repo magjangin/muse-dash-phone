@@ -32,29 +32,33 @@ PC 모드 [muse-dash-test](https://github.com/magjangin/muse-dash-test)(MelonLoa
 | `bms/wav.ts` | `Bms/BmsWavParser.cs` | #WAV 파일명 → uid·dt·노트 종류·보스 표식 |
 | `hwa/manifest.ts` | `Patches/Hwa/HwaManifestLoader.cs` | info.txt 파서(키 포함 규칙·판정 순서 동일) + `android delay` |
 | `hwa/library.ts` | `HwaResourceManager(.Bms).cs`, `Core/CustomContentIds.cs` | 곡 폴더 탐색, 가상 uid 1999-N, 난이도별 채보 읽기 |
+| `hwa/textDecode.ts` | `Core/TextFileDecoder.cs` | BOM → 엄격 UTF-8 → CP949/Shift-JIS(문자군 점수) → 손실 UTF-8 판별 (순수 규칙) |
+| `hwa/textFile.ts` | `Core/TextFileDecoder.cs` | 사용자 텍스트 읽기: 레거시 인코딩은 Java `Charset` 엄격 모드(`x-windows-949`·`windows-31j`)로 푼다 |
 | `hwa/chartFiles.ts` | `Bms/BmsFileNames.cs`, `Bms/BmsHostMaps.cs` | 채보 파일과 숙주 차트 에셋을 고르는 순수 규칙 |
 | `hwa/difficulty.ts` | `Core/CustomRecordStore.cs` | 배틀 난이도(`m_MapDifficulty`)와 메뉴 탭(`selectedDiffTglIndex`) 읽기 |
 | `chart/spec.ts` | `DBStageInfoExperimentChart.*.cs`, `BmsNoteMatcher.cs`, `BmsDtTable.cs` | 노트 스펙·프리팹·dt·보스 자동 교체 |
 | `chart/inject.ts` | `DBStageInfoExperimentChart.cs` + `.Sorting.cs` | MusicData 배열 생성·동시치기·showTick 정렬 |
 | `customChart.ts` | `DBStageInfoPatch.cs` | SetRuntimeMusicData 훅, delay |
 | `tag/` (`index`·`virtual`·`icon`·`sprite`) | `CustomTagRegistry.cs`, `CustomTagPatch.cs` | 태그·가상 앨범·가상 곡·제목·커버 |
+| `tag/refreshRules.ts` | `Core/TagRefreshRules.cs` | `RefreshStageDisplayMusics`를 막을지: 1999는 항상, −1은 지금 태그가 1999일 때만 |
 | `audio/` (`index`·`clips`·`ogg`) | (PC 9ee7036 대응) | 미리듣기 스트리밍 클립·본곡 미리 디코드 |
 | `battle/` (`boss`·`scene`·`sync`·`accuracy`) | `BossPatch.cs`, `GameMusicScene*Patch.cs`, `SceneFlowPatch.cs`, `NoteAnimationSyncPatch.cs`, `APModPatch.Accuracy.cs`, `OffsetHookPatches` | 배틀 보조 |
 | `ghost.ts` | 고스트 노트 보이기 | Spine 타임라인 알파 |
 | `hitpoints.ts` | `ExperimentHitPointInstaller.cs` | 씬을 바꾼 뒤 빠지는 판정 과녁 고리 복구 |
 | `progress.ts` | `ProgressBarPatch.cs`, `HwaSyncManager` | 진행바 = 게임 시계 / 커스텀 OGG 길이, `FixedOffset`부터 매 프레임, `StageBattleComponent.End`에서 100% |
 | `hpText.ts` | `HpMod/ChangeHealthValuePatch.cs`, `HywTextStyler.cs` | 커스텀 곡 체력바 글자 "made in 화영왕" |
-| `safety.ts` | (Android 전용) | 서버 업로드 차단 |
+| `safety.ts` | `Patches/Save/DataManagerSavePatch.cs` (+ Android 전용 업로드 차단) | 서버 업로드 차단, `DataManager.Save` 직전 Achievement·Account 목록의 가상 곡 흔적 정리 |
+| `saveCleanRules.ts` | `Patches/Save/DataManagerSavePatch.cs`, `Core/CustomContentIds.cs` | 정리할 목록 이름(highest·fail_count·*_pass·History 등)과 정리 시점 (순수 규칙) |
 | `spine/` (`index`·`build`·`files`·`actions`) | `Spine/CustomSkinInjector.cs`, `NoteSkinInjector.cs`, `NoteSkinRules.cs` | 커스텀 Spine 스킨 |
 | `records.ts` | `CustomRecordStore.cs`, `PlayRecordMerge.cs`, `CustomRecordUiPatchHelper.cs` | 커스텀 곡 최고 기록(`files/record/<곡 폴더>_<난이도>.json`)과 준비·승리 화면 표시 |
+| `recordArchive.ts` | `Core/RecordArchive.cs` | 채보 지문이 바뀌면 옛 기록을 `record/archive/<슬롯>.<지문>.json`에 보관 (순수 규칙) |
 | `autoplay.ts` | `AutoPlayPatch.cs` | info.txt·config의 오토플레이 |
 | `allPerfect.ts` | `APModPatch.cs`, `ForcePerfectPatch.cs` | 강제 퍼펙트, 승리 화면 "ALL PERFECT !" 배너 |
+| `battle/apRule.ts` | `Core/AccuracyMath.cs` (`IsAllPerfect`) | AP = 풀콤보 + Great·Miss·Cool 0 + 정확도 100% (순수 규칙) |
 | `fever.ts` | `ChangeFeverValuePatch.cs` | 피버 충전 막기 |
 | `christmas.ts` | `Patches/Scene/ChristmasFestivalPatch.cs` | 크리스마스 배경·보스 (곡 info.txt 또는 config) |
-| `bga.ts` | `HwaBattleMediaController.cs` | Android MediaPlayer + SurfaceView 오버레이 BGA. 영상이 노트 위를 덮어 **꺼 둠**(`BGA_PLAYBACK = false`) |
 | `videoBga.ts` | `HwaBattleMediaController.Video.cs`, `HwaSyncManager` | 엔진 교체 APK에서만: 엔진 함수(`FindTypeByName`·`AddComponentUnchecked`)로 네이티브 VideoPlayer를 만들고 가짜 래퍼로 icall 호출, RenderTexture를 Camera_2D 캔버스(sortingOrder −100)에 띄움, bgm.time 싱크, 피버 배경(`FeverEffectManager.m_Background`) 끔 |
 | `engineSwap.ts` | (Android 전용) | 자르지 않은 `libunity.so`일 때 `scripting_method_invoke`에 CModule NULL 메서드 가드(없는 C# 콜백 건너뛰기) |
-| `bgaProbe.ts` | (Android 전용) | 배틀 진입 때 그래픽 API·EGL 알파·카메라·배경을 읽어 `bga-probe-*` 로그 |
 | `config.ts` | `InputOverlay.Config.cs` | `config.txt` 전역 설정, 1초마다 다시 읽기 |
 | `cacheRestore.ts` | (Android 전용) | 아카이브의 patch OBB(tar)를 `files/`에 풀어 DLC 에셋 캐시 복원 |
 | `index.ts` | — | 진입점: 캐시 복원·곡 가져오기(Unity 전) → `libil2cpp.so` 폴링 → `Il2Cpp.perform(..., "free")`에서 모듈 설치 |
@@ -63,14 +67,14 @@ PC 모드 [muse-dash-test](https://github.com/magjangin/muse-dash-test)(MelonLoa
 | `watchdog.ts` | (Android 전용) | 프레임이 오래 끊기면 모든 스레드 위치를 `mod.log`에 남김 |
 | `log.ts` | — | `files/mod.log` 한 줄 JSON 로그 (script 모드는 logcat에 안 나옴) |
 | `native.ts` | — | Decimal 읽기·쓰기, libc 디렉터리·파일 검사, 고정 Il2Cpp 문자열, µs 시계 `nowUs` |
-| `il2cpp.ts` | — | 클래스 찾기·바이트 배열·Color/Vector2 공용 헬퍼 |
+| `il2cpp.ts` | — | 클래스·이미지 조회 캐시, 바이트 배열, Color/Vector2/Vector3·enum·GameObject 생성, Unity Object 생존 확인·파괴 공용 헬퍼 |
 
 ## 주요 훅
 
 | 대상 | RVA | 하는 일 |
 |---|---|---|
 | `MusicTagManager::InitAlbumTagInfo` | 0x1DE4E34 | 이탈 후 커스텀 태그 등록 |
-| `MusicTagManager::RefreshStageDisplayMusics` | 0x1DE38C0 | 태그 1999(와 −1)는 건너뜀 (원본이 NRE) |
+| `MusicTagManager::RefreshStageDisplayMusics` | 0x1DE38C0 | 태그 1999는 건너뜀(원본이 NRE), −1은 지금 태그가 1999일 때만 건너뛰고 false 반환 |
 | `MusicInfo::GetLocal` | 0x1CAC538 | 가상 곡 제목·아티스트 (replace) |
 | `DBConfigLocalALBUM::GetLocalAlbumInfoByIndex` | 0x20C2600 | listIndex ≥ 100000 → 가상 곡 정보 (replace) |
 | `DBConfigAlbums::GetAlbumInfoByMusicInfo` | 0x1D36274 | 가상 곡 → 가상 앨범 |

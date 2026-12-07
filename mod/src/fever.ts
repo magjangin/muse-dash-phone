@@ -3,7 +3,7 @@
 // AbstractFeverManager.AddFever(ref MusicData, int) (0x205D418)를 후킹하여
 // '피버충전금지' 설정 시 피버 게이지 충전을 차단합니다.
 import { log } from "./log.js";
-import { battleSong } from "./customChart.js";
+import { battleSong, currentCustomSong } from "./customChart.js";
 
 const RVA = {
     AddFeverInt: 0x205D4F0,       // AbstractFeverManager.AddFever(int value)
@@ -19,32 +19,23 @@ export function setGlobalBlockFever(block: boolean): void {
 
 function shouldBlockFever(): boolean {
     if (globalBlockFever) return true;
-    const song = battleSong();
-    if (song && song.manifest && song.manifest.blockFever === true) {
-        return true;
-    }
-    return false;
+    const song = battleSong() || currentCustomSong();
+    return song?.manifest?.blockFever === true;
 }
 
 export function installFever(): void {
     const base = Il2Cpp.module.base;
+    const activeBlock = () => globalBlockFever || battleSong()?.manifest?.blockFever === true;
 
-    // AddFever(int value) 인자 가로채기
     Interceptor.attach(base.add(RVA.AddFeverInt), {
         onEnter(args) {
-            if (shouldBlockFever()) {
-                args[1] = ptr(0); // value = 0 (피버 게이지 충전 차단)
-            }
+            if (activeBlock()) args[1] = ptr(0);
         }
     });
 
-    // AddFever(ref MusicData md, int result) 가로채기
     Interceptor.attach(base.add(RVA.AddFeverData), {
         onEnter(args) {
-            if (shouldBlockFever()) {
-                // result = 0 (None)
-                args[2] = ptr(0);
-            }
+            if (activeBlock()) args[2] = ptr(0);
         }
     });
 

@@ -18,7 +18,7 @@ import { currentCustomSong } from "./customChart.js";
 import { gameClass } from "./il2cpp.js";
 
 const SCENE05 = "scene_05";
-const SCENE05_CHRISTMAS = "scene_05_christmas";
+export const SCENE05_CHRISTMAS = "scene_05_christmas";
 const BOSS05 = "0501_boss";
 const BOSS05_CHRISTMAS = "0501_boss_christmas";
 

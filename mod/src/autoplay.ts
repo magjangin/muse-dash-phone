@@ -3,7 +3,7 @@
 // 배틀 시작 시 GlobalDataBase.get_dbSkill().SetAutoPlay(true)를 직접 호출하여
 // 커스텀 곡 info.txt의 '오토플레이 = 활성화' 또는 전역 오토 설정 시 자동으로 노트를 연주합니다.
 import { log, guard } from "./log.js";
-import { battleSong } from "./customChart.js";
+import { battleSong, currentCustomSong } from "./customChart.js";
 
 const RVA = {
     get_dbSkill: 0x1CAB018,       // Assets.Scripts.Database.GlobalDataBase.get_dbSkill() -> DBSkill
@@ -12,6 +12,8 @@ const RVA = {
 };
 
 let globalAutoPlay = false;
+let fnGetDbSkill: NativeFunction<NativePointer, []> | null = null;
+let fnSetAutoPlay: NativeFunction<void, [NativePointerValue, number]> | null = null;
 
 export function setGlobalAutoPlay(enable: boolean): void {
     globalAutoPlay = enable;
@@ -20,22 +22,19 @@ export function setGlobalAutoPlay(enable: boolean): void {
 
 export function shouldAutoPlay(): boolean {
     if (globalAutoPlay) return true;
-    const song = battleSong();
-    if (song && song.manifest && song.manifest.autoPlay === true) {
-        return true;
-    }
-    return false;
+    const song = battleSong() || currentCustomSong();
+    return song?.manifest?.autoPlay === true;
 }
 
 export function applyAutoPlay(enable: boolean): void {
     guard("apply-autoplay", () => {
         const base = Il2Cpp.module.base;
-        const getDbSkill = new NativeFunction(base.add(RVA.get_dbSkill), "pointer", []);
-        const setAutoPlay = new NativeFunction(base.add(RVA.SetAutoPlay), "void", ["pointer", "bool"]);
+        fnGetDbSkill ??= new NativeFunction(base.add(RVA.get_dbSkill), "pointer", []);
+        fnSetAutoPlay ??= new NativeFunction(base.add(RVA.SetAutoPlay), "void", ["pointer", "bool"]);
 
-        const dbSkill = getDbSkill();
+        const dbSkill = fnGetDbSkill();
         if (!dbSkill.isNull()) {
-            setAutoPlay(dbSkill, enable ? 1 : 0);
+            fnSetAutoPlay(dbSkill, enable ? 1 : 0);
             log({ t: "autoplay-applied", enable, dbSkill: dbSkill.toString() });
         } else {
             log({ t: "autoplay-apply-failed", reason: "dbSkill is null" });
@@ -46,20 +45,19 @@ export function applyAutoPlay(enable: boolean): void {
 export function installAutoPlay(): void {
     const base = Il2Cpp.module.base;
 
-    // DBSkill.SetAutoPlay(bool enable) 인자 가로채기
     Interceptor.attach(base.add(RVA.SetAutoPlay), {
         onEnter(args) {
             if (shouldAutoPlay()) {
-                args[1] = ptr(1); // enable = true
+                args[1] = ptr(1);
                 log({ t: "autoplay-engaged", reason: "SetAutoPlay" });
             }
         }
     });
 
-    // DBSkill.get_isAutoPlay() 반환값 덮어쓰기
+    // 핫 경로(프레임/노트마다 호출): battleSong()만 확인해 공식 곡·메뉴에서의 불필요한 currentCustomSong() 리플렉션 제거
     Interceptor.attach(base.add(RVA.get_isAutoPlay), {
         onLeave(ret) {
-            if (shouldAutoPlay()) {
+            if (globalAutoPlay || battleSong()?.manifest?.autoPlay === true) {
                 ret.replace(ptr(1));
             }
         }

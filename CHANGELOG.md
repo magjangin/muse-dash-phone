@@ -1,5 +1,23 @@
 # Changelog
 
+## v6.8.0-fix8
+
+Logic ported from the PC mod (`muse-dash-test`), checked on a Galaxy S21 (Android 15).
+
+### Fixed
+- **Save cleanup actually runs (`safety.ts`, `saveCleanRules.ts`)**: The Achievement list cleanup called a nonexistent `GetVariable` on `SingletonDataObject`, so virtual song entries (`1999-N`) were never removed from the game save. It now reads lists through the `fields` dictionary and `IValue.get_result`, like the PC `DataManagerSavePatch`, and also cleans `fail_count`, `full_combo_music` and nine Account lists (`History`, `Collections`, `UnlockStages`, …). It runs once on the first save of each session (to remove entries saved before this fix) and after each custom-song battle.
+- **Song list empty after restart (`tag/index.ts`, `tag/refreshRules.ts`)**: `RefreshStageDisplayMusics(-1)` ("current tag") was always skipped, so the ALL tag could show no songs. It is now skipped only when the current tag is the custom tag (1999), and the replacement returns `bool` like the original.
+- **False ALL PERFECT (`allPerfect.ts`, `records.ts`, `battle/apRule.ts`)**: A play with no input could show the AP banner and save an AP record. AP now needs a full combo, zero Great/Miss/Cool and 100% accuracy.
+
+### Added
+- **Per-chart record archive (`records.ts`, `recordArchive.ts`)**: When a song's chart changes, the old chart's record is kept in `files/record/archive/` and comes back when you switch to that chart again. Records are written atomically (temp file + rename). Resetting records from the assistant app also clears the archive.
+- **Text encoding detection (`hwa/textDecode.ts`, `hwa/textFile.ts`)**: `hwa info.txt`, BMS and `config.txt` are read as BOM → strict UTF-8 → CP949 / Shift-JIS (Java `Charset` strict mode, chosen by character-class score) → lossy UTF-8. Files saved as Notepad "ANSI" (CP949) or Japanese Shift-JIS now load correctly; valid UTF-8 files read exactly as before.
+- **Offline rule tests (`mod/test/rules.test.mjs`)**: `node test/rules.test.mjs` in `mod/` checks the pure rules (382 checks, Node 22.6+).
+
+### Changed
+- **Shared IL2CPP helpers (`il2cpp.ts` and most modules)**: Image/class lookup caches and common helpers for Vector3/enum/GameObject creation and Unity object lifetime, from the private build's refactor. `battle/sync.ts` passes the `MethodInfo` to the shared-generic `Singleton<StageBattleComponent>.get_instance` (passing NULL crashed reading `klass` at +0x18).
+- Version set to `6.8.0-fix8`.
+
 ## v6.8.0-fix7
 
 ### Fixed

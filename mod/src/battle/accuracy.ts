@@ -4,20 +4,32 @@ import { gameClass } from "../il2cpp.js";
 import { battleSong } from "../customChart.js";
 import { lastCounts } from "../chart/inject.js";
 
-// TaskStageTarget 집계 (dump.cs)
-const TST = { energy: 0x10, music: 0x14, miss: 0x5C, great: 0x64, perfect: 0x68, jumpOver: 0x6C };
+// TaskStageTarget 집계 (dump.cs) — records.ts와 공유
+export const TASK_STAGE_TARGET = {
+    energy: 0x10,
+    music: 0x14,
+    maxCombo: 0x20,
+    score: 0x24,
+    miss: 0x5C,
+    cool: 0x60,
+    great: 0x64,
+    perfect: 0x68,
+    jumpOver: 0x6C
+};
 
 // 커스텀 곡 정확도 (PC APModPatch.Accuracy.cs): (PERFECT + GREAT/2 + 기어 통과 + 하트 + 음표) / (표준 + 기어 + 하트 + 음표).
-// 게임 공식 계산은 우리 차트의 음표 개수를 몰라 전부 퍼펙트여도 100%가 안 나온다(neon 오토 98.67%, logs/24_screen_now.png).
 // 다른 훅 안에서 GetTrueAccuracy를 부르면 Frida가 그 호출엔 훅을 걸지 않아 게임 원래 값이 나온다 → records.ts는 이걸 직접 부른다.
 export function customAccuracy(self: NativePointer, withItems: boolean): number {
-    const read = (off: number) => self.add(off).readS32();
-    const perfect = read(TST.perfect), great = read(TST.great), miss = read(TST.miss);
+    const perfect = self.add(TASK_STAGE_TARGET.perfect).readS32();
+    const great = self.add(TASK_STAGE_TARGET.great).readS32();
+    const miss = self.add(TASK_STAGE_TARGET.miss).readS32();
     const c = lastCounts;
     const denominator = withItems ? c.standard + c.gears + c.hearts + c.blue : c.standard;
     if (denominator > 0) {
-        const numerator = perfect + great * 0.5 + (withItems ? read(TST.jumpOver) + read(TST.energy) + read(TST.music) : 0);
-        return Math.min(1, numerator / denominator);
+        const bonus = withItems
+            ? self.add(TASK_STAGE_TARGET.jumpOver).readS32() + self.add(TASK_STAGE_TARGET.energy).readS32() + self.add(TASK_STAGE_TARGET.music).readS32()
+            : 0;
+        return Math.min(1, (perfect + great * 0.5 + bonus) / denominator);
     }
     const total = perfect + great + miss;
     return total > 0 ? (perfect + great * 0.5) / total : 1;
@@ -37,9 +49,7 @@ export function installAccuracy(): void {
                     if (!logged) { logged = true; log({ t: "accuracy", name, value, original: original(self, method), counts: lastCounts }); }
                     return value;
                 }
-            } catch (e) {
-                log({ t: "accuracy-error", name, error: `${e}` });
-            }
+            } catch (_) { /* 폴백 */ }
             return original(self, method) as number;
         }, "float", ["pointer", "pointer"])));
     }

@@ -9,6 +9,7 @@ import { installConfig } from "./config.js";
 import { installCustomChart } from "./customChart.js";
 import { installCustomTag } from "./tag/index.js";
 import { installSafety } from "./safety.js";
+import { installHiddenGuide } from "./hiddenGuide.js";
 import { installBattle } from "./battle/index.js";
 import { installGhost } from "./ghost.js";
 import { installHitPoints } from "./hitpoints.js";
@@ -84,6 +85,7 @@ whenIl2CppLoaded(() => Il2Cpp.perform(() => {
     guard("video-bga", installVideoBga);   // 엔진 교체 APK에서만 동작 (VideoPlayer로 배경)
     guard("christmas", installChristmas);
     guard("spine-skin", installSpineSkin);
+    guard("hidden-guide", installHiddenGuide);   // 곡 선택창 히든 해금 안내 (PC HiddenUnlockGuide)
     guard("watchdog", installWatchdog);
     guard("perf", installPerf);
 }, "free"));

@@ -1,5 +1,15 @@
 # Changelog
 
+## v6.8.0-fix9
+
+More logic ported from the PC mod (`muse-dash-test`), checked on a Galaxy S21 (Android 15).
+
+### Added
+- **Save "last selection" guard (`saveSelection.ts`, `saveSelectionRules.ts`)**: When the game saves while a custom song is selected, the save's `SelectedAlbumTagIndex` / `SelectedAlbumUid` / `SelectedMusicUidFromInfoList` get the last official selection of this session instead (or the ALL tag and its first song), and the in-memory values are put back right after the save. Without the mod the game no longer points at a song that does not exist, and with the mod it opens on an official song instead of an empty custom-tag list. The default tag is ALL (`1`), not `0` as on PC: in this build tag `0` is Favorites, which opens empty when you have none.
+- **Hidden-chart unlock hint (`hiddenGuide.ts`, `hiddenUnlockText.ts`)**: On the song select screen, an official song with a hidden chart shows one line under the top tab bar, e.g. "히든 해금: Master 버튼 여러 번 연타". Not shown for custom songs. Turn it off with `히든해금표시 = false` in `config.txt`.
+- **BMS BPM aliases (`bms/parser.ts`)**: `#BPMxx` and `#BPMxxx` aliases in 0-9A-Z (not only two hex digits), with the channel 08 cell width (2 or 3) chosen from the definitions. Values ≤ 0, undefined keys and channel 02 (measure length) are logged as warnings. Charts with a single BPM use a direct time formula. Existing charts give the same note times as before.
+- `mod/test/rules.test.mjs`: 452 checks.
+
 ## v6.8.0-fix8
 
 Logic ported from the PC mod (`muse-dash-test`), checked on a Galaxy S21 (Android 15).

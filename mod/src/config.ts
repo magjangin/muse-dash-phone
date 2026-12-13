@@ -7,6 +7,7 @@ import { fileExists, fileStamp, makeDir } from "./native.js";
 import { readUserText } from "./hwa/textFile.js";
 import { setGlobalAutoPlay } from "./autoplay.js";
 import { setForcePerfect } from "./allPerfect.js";
+import { setHiddenGuideEnabled } from "./hiddenGuide.js";
 import { setGlobalBlockFever } from "./fever.js";
 import { onFrame } from "./frame.js";
 
@@ -26,6 +27,8 @@ interface ModConfig {
     forceChristmas: boolean;
     /** 커스텀 Spine 스킨(캐릭터·노트) 주입. PC MelonPreferences EnableSpineSkin. 기본 켜짐. spineSkin.ts 참고. */
     enableSpineSkin: boolean;
+    /** 곡 선택창에 공식 곡의 히든 해금 조건을 한 줄로 띄운다. PC config.txt '히든해금표시'. 기본 켜짐. hiddenGuide.ts 참고. */
+    showHiddenGuide: boolean;
 }
 
 export let currentConfig: ModConfig = {
@@ -35,7 +38,8 @@ export let currentConfig: ModConfig = {
     enableCinema: true,
     showGhostNotes: true,
     forceChristmas: false,
-    enableSpineSkin: true
+    enableSpineSkin: true,
+    showHiddenGuide: true
 };
 
 const DEFAULT_CONFIG_TEXT = `# ============================================================================
@@ -58,9 +62,11 @@ const DEFAULT_CONFIG_TEXT = `# =================================================
 #  [2] 연출
 #  - 시네마       : 커스텀 곡의 BGA 비디오(.mp4)를 재생합니다. (true / false)
 #  - 고스트노트보이기 : 고스트 노트가 투명해지지 않게 유지합니다. (true / false)
+#  - 히든해금표시 : 곡 선택창에서 공식 곡의 히든 해금 조건을 한 줄로 보여 줍니다. (true / false)
 # ----------------------------------------------------------------------------
 시네마=true
 고스트노트보이기=true
+히든해금표시=true
 
 # ----------------------------------------------------------------------------
 #  [3] 테스트용
@@ -164,6 +170,8 @@ function reloadConfig(): void {
                 currentConfig.forceChristmas = parseBool(val, currentConfig.forceChristmas);
             } else if (key === "스파인스킨" || key === "커스텀스킨" || key === "enablespineskin" || key === "spineskin") {
                 currentConfig.enableSpineSkin = parseBool(val, currentConfig.enableSpineSkin);
+            } else if (key === "히든해금표시" || key === "히든해금" || key === "hiddenguide") {
+                currentConfig.showHiddenGuide = parseBool(val, currentConfig.showHiddenGuide);
             }
         }
 
@@ -171,6 +179,7 @@ function reloadConfig(): void {
         setGlobalAutoPlay(currentConfig.autoPlay);
         setForcePerfect(currentConfig.forcePerfect);
         setGlobalBlockFever(currentConfig.blockFever);
+        setHiddenGuideEnabled(currentConfig.showHiddenGuide);
 
         log({
             t: "config-loaded",
@@ -181,7 +190,8 @@ function reloadConfig(): void {
             enableCinema: currentConfig.enableCinema,
             showGhostNotes: currentConfig.showGhostNotes,
             forceChristmas: currentConfig.forceChristmas,
-            enableSpineSkin: currentConfig.enableSpineSkin
+            enableSpineSkin: currentConfig.enableSpineSkin,
+            showHiddenGuide: currentConfig.showHiddenGuide
         });
     });
 }

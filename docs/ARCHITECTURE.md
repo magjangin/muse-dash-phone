@@ -28,7 +28,7 @@ PC 모드 [muse-dash-test](https://github.com/magjangin/muse-dash-test)(MelonLoa
 
 | TS 파일 | PC 원본 | 역할 |
 |---|---|---|
-| `bms/parser.ts` | `Bms/BmsParser.cs` + `.Lexer.cs` + `BmsModels.cs` | BMS → 노트·BPM·시간 |
+| `bms/parser.ts` | `Bms/BmsParser.cs` + `.Lexer.cs` + `BmsModels.cs` | BMS → 노트·BPM·시간. `#BPMxx`/`#BPMxxx` 0-9A-Z 별칭, 08 채널 칸 폭 2·3 판정(`bpmCellWidth`), BPM이 하나면 빠른 경로(`constantBpmOf`) |
 | `bms/wav.ts` | `Bms/BmsWavParser.cs` | #WAV 파일명 → uid·dt·노트 종류·보스 표식 |
 | `hwa/manifest.ts` | `Patches/Hwa/HwaManifestLoader.cs` | info.txt 파서(키 포함 규칙·판정 순서 동일) + `android delay` |
 | `hwa/library.ts` | `HwaResourceManager(.Bms).cs`, `Core/CustomContentIds.cs` | 곡 폴더 탐색, 가상 uid 1999-N, 난이도별 채보 읽기 |
@@ -49,6 +49,10 @@ PC 모드 [muse-dash-test](https://github.com/magjangin/muse-dash-test)(MelonLoa
 | `hpText.ts` | `HpMod/ChangeHealthValuePatch.cs`, `HywTextStyler.cs` | 커스텀 곡 체력바 글자 "made in 화영왕" |
 | `safety.ts` | `Patches/Save/DataManagerSavePatch.cs` (+ Android 전용 업로드 차단) | 서버 업로드 차단, `DataManager.Save` 직전 Achievement·Account 목록의 가상 곡 흔적 정리 |
 | `saveCleanRules.ts` | `Patches/Save/DataManagerSavePatch.cs`, `Core/CustomContentIds.cs` | 정리할 목록 이름(highest·fail_count·*_pass·History 등)과 정리 시점 (순수 규칙) |
+| `saveSelection.ts` | `Patches/Save/SaveSelectionGuard.cs` | `DataManager.Save` 진입 때 `SelectedAlbumTagIndex`·`SelectedAlbumUid`·`SelectedMusicUidFromInfoList`가 커스텀이면 마지막 공식 선택을 `Nice.Interface.VariableUtils.SetResult`로 써 두고 onLeave에서 되돌림 |
+| `saveSelectionRules.ts` | `Core/SaveSelectionRules.cs` | 무엇이 커스텀인지, 무엇으로 바꿀지 (순수 규칙). 기본 태그는 ALL(1): 이 빌드에서 0은 '즐겨찾기' |
+| `hiddenGuide.ts` | `Patches/Menu/Stage/HiddenUnlockGuide*.cs` | `PnlStage.RefreshDiffUI` 뒤 `DBConfigHideMusic` 표로 탭 줄(`m_BtnOwn`의 부모) 아래에 안내 한 줄. 새 GameObject는 UI 레이어로(Camera_2D cullingMask = UI) |
+| `hiddenUnlockText.ts` | `Core/HiddenUnlockText.cs` | `invokeType`·`diffIndex` → 안내 문구 (순수 규칙) |
 | `spine/` (`index`·`build`·`files`·`actions`) | `Spine/CustomSkinInjector.cs`, `NoteSkinInjector.cs`, `NoteSkinRules.cs` | 커스텀 Spine 스킨 |
 | `records.ts` | `CustomRecordStore.cs`, `PlayRecordMerge.cs`, `CustomRecordUiPatchHelper.cs` | 커스텀 곡 최고 기록(`files/record/<곡 폴더>_<난이도>.json`)과 준비·승리 화면 표시 |
 | `recordArchive.ts` | `Core/RecordArchive.cs` | 채보 지문이 바뀌면 옛 기록을 `record/archive/<슬롯>.<지문>.json`에 보관 (순수 규칙) |

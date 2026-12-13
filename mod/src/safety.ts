@@ -7,6 +7,7 @@ import {
     ACCOUNT_DATA_LISTS, ACCOUNT_STRING_LISTS, ACHIEVEMENT_DATA_LISTS, ACHIEVEMENT_STRING_LISTS,
     isVirtualContentId, shouldCleanOnSave
 } from "./saveCleanRules.js";
+import { selectionAfterSave, selectionBeforeSave } from "./saveSelection.js";
 
 const BLOCK: Record<string, number> = {
     "StatisticsManager::UploadScore(SceneUploadResultData)": 0x1ED32E8,
@@ -159,14 +160,20 @@ export function installSafety(): void {
     Interceptor.attach(dataManager.method("Save").virtualAddress, {
         onEnter(args) {
             if (saveCalls++ < 10) log({ t: "save-call", which: "Nice.Datas.DataManager", n: saveCalls });
+            const dm = new Il2Cpp.Object(args[0]);
             const battles = customBattleCount();
-            if (!shouldCleanOnSave(battles, lastCleanedBattle)) return;
-            try {
-                const dm = new Il2Cpp.Object(args[0]);
-                if (cleanSaveData(dm, lastCleanedBattle === null ? "session-first" : `battle-${battles}`)) lastCleanedBattle = battles;
-            } catch (e) {
-                log({ t: "save-clean-dispatch-error", error: `${e}` });
+            if (shouldCleanOnSave(battles, lastCleanedBattle)) {
+                try {
+                    if (cleanSaveData(dm, lastCleanedBattle === null ? "session-first" : `battle-${battles}`)) lastCleanedBattle = battles;
+                } catch (e) {
+                    log({ t: "save-clean-dispatch-error", error: `${e}` });
+                }
             }
+            // '마지막 선택'이 커스텀 곡이면 디스크엔 바닐라 값을 쓰고 onLeave에서 되돌린다(saveSelectionRules.ts).
+            selectionBeforeSave(dm);
+        },
+        onLeave() {
+            selectionAfterSave();
         }
     });
 

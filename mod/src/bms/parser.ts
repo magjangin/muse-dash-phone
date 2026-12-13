@@ -32,6 +32,7 @@ export interface BmsChart {
     title?: string;
     artist?: string;
     defaultBpm: number;
+    hasVariableBpm: boolean;
     bpmDefinitions: Map<string, number>;
     metadata: Map<string, string>;
     bpmChanges: BpmChange[];
@@ -47,7 +48,8 @@ const CHANNEL_TO_LANE = new Map<number, BmsLane>([
 ]);
 
 const HEADER_BPM = /^#BPM\s+([0-9]+(?:\.[0-9]+)?)\s*$/i;
-const BPM_ALIAS = /^#BPM([0-9A-Fa-f]{2})(?:\s*[:=]\s*|\s+)([0-9]+(?:\.[0-9]+)?)\s*$/i;
+const BPM_ALIAS = /^#BPM([0-9A-Za-z]{2,3})(?:\s*[:=]\s*|\s+)([0-9]+(?:\.[0-9]+)?)\s*$/i;
+const NON_SLOT_BPM_KEYS = new Set(["CMD", "MAX", "MIN", "INFO"]);
 const MEASURE_LINE = /^#(\d{3})([0-9A-Fa-f]{2})\s*:\s*([0-9A-Za-z\s]+)$/i;
 const METADATA = /^#([A-Za-z0-9_]+)\s+(.+)$/;
 const WAV_ID_RE = /^[0-9A-Z]+$/;
@@ -58,7 +60,7 @@ interface RawMeasureEvent { measure: number; channel: number; data: string; }
 
 export function parseBms(text: string, sourcePath: string | null = null): BmsChart {
     const chart: BmsChart = {
-        sourcePath, defaultBpm: 120, bpmDefinitions: new Map(), metadata: new Map(),
+        sourcePath, defaultBpm: 120, hasVariableBpm: false, bpmDefinitions: new Map(), metadata: new Map(),
         bpmChanges: [], notes: [], warnings: []
     };
     if (!text || text.trim().length === 0) return chart;
@@ -90,7 +92,11 @@ export function parseBms(text: string, sourcePath: string | null = null): BmsCha
             }
             m = BPM_ALIAS.exec(line);
             if (m) {
-                chart.bpmDefinitions.set(m[1].toUpperCase(), parseFloat(m[2]));
+                const key = m[1].toUpperCase();
+                const val = parseFloat(m[2]);
+                if (!NON_SLOT_BPM_KEYS.has(key) && Number.isFinite(val) && val > 0) {
+                    chart.bpmDefinitions.set(key, val);
+                }
                 continue;
             }
         }
@@ -131,24 +137,43 @@ export function parseBms(text: string, sourcePath: string | null = null): BmsCha
     bpmChanges.sort((l, r) => l.tick - r.tick || l.order - r.order);
     notes.sort((l, r) => l.tick - r.tick || l.channel - r.channel);
 
-    let time = 0;
-    let currentTick = 0;
-    let currentBpm = bpmChanges[0].bpm > 0 ? bpmChanges[0].bpm : defaultBpm;
-    let bpmIndex = 0;
-    for (const note of notes) {
-        while (bpmIndex < bpmChanges.length) {
-            const change = bpmChanges[bpmIndex];
-            if (change.tick > note.tick) break;
-            if (change.tick > currentTick) {
-                time += (change.tick - currentTick) * 4 * (60 / currentBpm);
-                currentTick = change.tick;
-            }
-            currentBpm = change.bpm > 0 ? change.bpm : currentBpm;
-            bpmIndex++;
+    const baseBpm = bpmChanges[0].bpm > 0 ? bpmChanges[0].bpm : defaultBpm;
+    let hasVariableBpm = false;
+    for (let i = 1; i < bpmChanges.length; i++) {
+        if (bpmChanges[i].bpm > 0 && bpmChanges[i].bpm !== baseBpm) {
+            hasVariableBpm = true;
+            break;
         }
-        let noteTime = time;
-        if (note.tick > currentTick) noteTime += (note.tick - currentTick) * 4 * (60 / currentBpm);
-        note.time = noteTime;
+    }
+    chart.hasVariableBpm = hasVariableBpm;
+
+    if (!hasVariableBpm) {
+        // 비변속(고정 BPM) 곡: 기존 고정 공식(tick * 4 * (60 / bpm)) 직행
+        const secondsPerMeasure = 4 * (60 / baseBpm);
+        for (const note of notes) {
+            note.time = note.tick * secondsPerMeasure;
+        }
+    } else {
+        // 변속곡 감지 시: O(N + M) 구간별 누적 적분
+        let time = 0;
+        let currentTick = 0;
+        let currentBpm = baseBpm;
+        let bpmIndex = 0;
+        for (const note of notes) {
+            while (bpmIndex < bpmChanges.length) {
+                const change = bpmChanges[bpmIndex];
+                if (change.tick > note.tick) break;
+                if (change.tick > currentTick) {
+                    time += (change.tick - currentTick) * 4 * (60 / currentBpm);
+                    currentTick = change.tick;
+                }
+                currentBpm = change.bpm > 0 ? change.bpm : currentBpm;
+                bpmIndex++;
+            }
+            let noteTime = time;
+            if (note.tick > currentTick) noteTime += (note.tick - currentTick) * 4 * (60 / currentBpm);
+            note.time = noteTime;
+        }
     }
 
     chart.bpmChanges = bpmChanges;
@@ -157,7 +182,14 @@ export function parseBms(text: string, sourcePath: string | null = null): BmsCha
 }
 
 function addBpmReferenceChanges(evt: RawMeasureEvent, defs: Map<string, number>, out: BpmChange[]): void {
-    const width = 2;
+    let has3CharDef = false;
+    for (const k of defs.keys()) {
+        if (k.length === 3) { has3CharDef = true; break; }
+    }
+    const width = (has3CharDef && evt.data.length >= 3 && evt.data.length % 3 === 0 &&
+        (evt.data.length % 2 !== 0 || defs.has(evt.data.slice(0, 3))))
+        ? 3
+        : 2;
     const cellCount = getCellCount(evt.data, width);
     for (let i = 0; i < cellCount; i++) {
         const offset = i * width;

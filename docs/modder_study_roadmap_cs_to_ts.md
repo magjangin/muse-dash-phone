@@ -355,9 +355,9 @@ Il2Cpp.perform(() => {
 5. **새 Unity UI를 만들었는데 화면에 안 보이거나, 커스텀 곡을 고른 채 껐더니 다음 실행이 빈 화면**:
    - `Camera_2D`는 보통 UI 레이어(`layer = 5`)만 그리므로 새 `GameObject`의 레이어를 기존 UI 요소와 맞춰야 합니다. 또한 `DataManager.Save` 직전에 가상 곡 키·마지막 선택을 공식 값으로 정리해야 모드를 뺀 뒤에도 세이브가 깨지지 않습니다.
 
-### 4.4 C# 모더의 현실적 선택 기준: LemonLoader(DLL) vs Frida Gadget(TS)
-- **LemonLoader + 사전 빌드 바인딩(C# DLL):** PC MelonLoader용 대형 C# 모드를 빠르게 그대로 옮길 때는 편하지만, .NET 런타임 + `Il2CppInterop` 이중 적재로 인해 기종에 따라 심한 프레임 드랍/긴 부팅/2GB APK 제한이 발생하고 원본 앱을 지우고 덮어써야 합니다.
-- **Frida Gadget + TypeScript(`mod.js`):** 리듬/액션 게임처럼 **프레임·싱크(120fps)와 원본 앱 공존(`.mod` 복제)**이 중요하고, `mod.js` 한 파일로 0.5초 핫리로드 개발·유지보수를 하고 싶다면 압도적으로 유리합니다.
+### 4.4 왜 결국 LemonLoader(DLL)보다 Frida Gadget(TS)이 더 현실적인가?
+- **LemonLoader + 사전 빌드 바인딩(C# DLL):** C# 모더 입장에선 친숙해 보이지만, 실제로는 .NET 런타임 + `Il2CppInterop` 이중 적재로 인한 심한 실기 렉·긴 부팅·2GB APK 제한·원본 앱 삭제·버전업마다 수십 MB 바인딩 재빌드라는 현실적 벽에 부딪힙니다.
+- **Frida Gadget + TypeScript(`mod.js`):** 한 번만 복제 APK(`.mod`)를 만들어 두면 이후엔 `mod.js` 파일 하나로 0.5초 핫리로드 개발과 배포가 끝나고, 원본 앱 공존과 120fps 실기 성능까지 보장됩니다. **안드로이드 Unity IL2CPP 모딩을 실사용 수준으로 끝까지 굴리려면 Frida Gadget이 훨씬 현실적인 해법입니다.**
 
 ---
 

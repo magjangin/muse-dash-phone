@@ -343,6 +343,22 @@ Il2Cpp.perform(() => {
 });
 ```
 
+### 4.3 실전 트러블슈팅: C# 모더가 안드로이드 Frida에서 가장 자주 밟는 함정 Top 5
+1. **`Il2Cpp.perform`만 호출했다가 부팅 시 `SIGABRT` 크래시**:
+   - 안드로이드 링커와 모듈 옵저버가 충돌하는 기기가 있습니다. `setInterval`로 `Module.findBaseAddress("libil2cpp.so")`가 뜰 때까지 폴링한 뒤, `Il2Cpp.perform(..., "free")`로 스크립트 스레드를 GC 정지 대상에서 분리하세요.
+2. **예외가 날 수 있는 함수에 `Interceptor.attach`를 걸었다가 즉시 종료**:
+   - C# 관리 예외가 Frida `attach` 프레임을 통과하면 `Il2CppExceptionWrapper` abort가 납니다. 예외 가능성이 있는 함수는 `Interceptor.replace`로 대체하고, `NativeCallback` 참조를 모듈 전역 배열에 보관(`keepCallback`)해 JS GC 회수를 막아야 합니다.
+3. **Frida 17에서 `Java is not defined` 또는 `File.seek` 오차**:
+   - Frida 17부터 전역 `Java`가 빠졌으므로 `import Java from "frida-java-bridge"`를 명시해야 합니다. 또한 바이너리/OGG 파싱 시 `File.SEEK_CUR`는 버퍼 위치 오차가 생기므로 항상 `File.SEEK_SET`을 쓰세요.
+4. **`CModule` 전역 변수에 값을 쓰다가 `SIGSEGV`**:
+   - TinyCC가 생성한 전역 변수는 읽기 전용 페이지에 배치될 수 있습니다. JS에서 `Memory.alloc(...)`으로 메모리를 할당한 뒤 `extern` 포인터로 넘겨야 안전합니다.
+5. **새 Unity UI를 만들었는데 화면에 안 보이거나, 커스텀 곡을 고른 채 껐더니 다음 실행이 빈 화면**:
+   - `Camera_2D`는 보통 UI 레이어(`layer = 5`)만 그리므로 새 `GameObject`의 레이어를 기존 UI 요소와 맞춰야 합니다. 또한 `DataManager.Save` 직전에 가상 곡 키·마지막 선택을 공식 값으로 정리해야 모드를 뺀 뒤에도 세이브가 깨지지 않습니다.
+
+### 4.4 C# 모더의 현실적 선택 기준: LemonLoader(DLL) vs Frida Gadget(TS)
+- **LemonLoader + 사전 빌드 바인딩(C# DLL):** PC MelonLoader용 대형 C# 모드를 빠르게 그대로 옮길 때는 편하지만, .NET 런타임 + `Il2CppInterop` 이중 적재로 인해 기종에 따라 심한 프레임 드랍/긴 부팅/2GB APK 제한이 발생하고 원본 앱을 지우고 덮어써야 합니다.
+- **Frida Gadget + TypeScript(`mod.js`):** 리듬/액션 게임처럼 **프레임·싱크(120fps)와 원본 앱 공존(`.mod` 복제)**이 중요하고, `mod.js` 한 파일로 0.5초 핫리로드 개발·유지보수를 하고 싶다면 압도적으로 유리합니다.
+
 ---
 
 ## 🎯 학습 로드맵 요약 가이드라인

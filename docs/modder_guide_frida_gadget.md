@@ -11,10 +11,18 @@ PC 환경에서는 MelonLoader, BepInEx, Harmony 등으로 C# DLL을 주입하�
 
 1. **모바일 모드 로더(LemonLoader 등)의 한계**:
    - LemonLoader/MelonLoader-Android는 최신 안드로이드 OS(Android 11~15)의 강화된 메모리 보호 정책(W^X, Scoped Storage)과 Unity 2019+ 특정 IL2CPP 빌드에서 심각한 크래시를 유발하거나 실행조차 되지 않는 경우가 많습니다.
+   - 최근에는 PC에서 미리 IL2CPP 프록시 바인딩을 구워 APK에 동봉하는 **온디바이스 패처 방식**도 등장했지만, .NET 런타임 + `Il2CppInterop` 이중 적재로 인한 **실기 렉·긴 로딩·원본 앱 덮어쓰기·2GB ZIP 제한 오류** 문제는 여전히 구조적 한계로 남아 있습니다.
 2. **비루팅(Non-Root) 환경과 frida-server의 불가성**:
    - 대부분의 실기기는 루팅되지 않은 순정 상태(Verified Boot, Knox 보호 등)입니다. 따라서 전통적인 리버싱 방식인 `frida-server` 데몬을 기기에 띄우는 것이 불가능합니다.
 3. **정품 세이브 삭제 및 서명 불일치 리스크**:
    - 정품 구글 플레이 버전(`com.prpr.musedash`)은 `allowBackup=false`로 설정되어 있어, APK를 변조하여 재서명(Re-signing)하면 서명 불일치로 인해 **기존 정품 앱을 삭제하고 설치**해야 하므로 모든 세이브와 구매 데이터가 영구 유실될 위험이 있습니다.
+
+### 1.1 실전 선택 가이드: LemonLoader(C# DLL) vs Frida Gadget(TS)
+| 기준 | LemonLoader + 사전 바인딩 (C# DLL) | **Frida Gadget + TypeScript (`mod.js`)** |
+| :--- | :--- | :--- |
+| **강점** | PC C# 모드 코드 재사용, 폰 단독 패치 UX | **압도적 경량성(120fps 유지), 원본 앱 공존(`.mod`), 0.5초 핫리로드** |
+| **약점** | 무거운 이중 런타임(렉/긴 부팅), 원본 삭제 필요, 버전별 바인딩 재빌드 | TypeScript/IL2CPP 훅 직접 작성 필요 |
+| **추천 용도** | PC C# 대형 모드를 빠르게 그대로 옮길 때 | **프레임·싱크가 생명인 리듬/액션 게임 실사용 및 장기 유지보수** |
 
 ---
 
@@ -99,6 +107,13 @@ Il2Cpp.perform(() => {
 * **RVA 고정 의존 탈피**: Il2Cpp 메타데이터 테이블을 동적으로 조회하므로, 마이너 패치나 오프셋 변동에도 훨씬 유연하게 대응합니다.
 * **구조체/값 타입 처리**: ValueType(Color, Vector2 등)은 `alloc().unbox()`를 통해 메모리 상에서 안전하게 생성 및 주입 가능합니다.
 
+### 5.1 실기 크래시를 막는 Frida 17 + IL2CPP 5대 생존 수칙
+1. **모듈 폴링 + `"free"` 스레드 분리**: `Il2Cpp.perform` 기본 모듈 옵저버가 일부 기기에서 `SIGABRT`를 내므로 `setInterval`로 `libil2cpp.so`를 폴링한 뒤 `Il2Cpp.perform(..., "free")`로 진입합니다.
+2. **예외 발생 메서드는 `Interceptor.replace` + `keepCallback()`**: C# 예외가 `Interceptor.attach` 프레임을 통과하면 즉시 `abort`됩니다. `replace`로 대체하고 콜백 참조를 전역 배열에 고정(GC 회수 방지)하며 `try/catch`로 감쌉니다.
+3. **Frida 17 브릿지 및 파일 시크 규약**: 전역 `Java` 대신 `import Java from "frida-java-bridge"`를 쓰고, `File.seek`는 `File.SEEK_CUR` 대신 `File.SEEK_SET`을 사용합니다.
+4. **RVA 게이트(`probe.ts`)**: RVA를 직접 쓰는 훅은 시작 시 핵심 메서드 주소를 대조해 버전이 바뀌면 자동 차단합니다.
+5. **UI 레이어와 세이브 정리**: 새 Unity UI 오브젝트는 `Camera_2D`에 보이도록 `UI(5)` 레이어를 지정하고, `DataManager.Save` 직전에 가상 곡 키·마지막 선택을 공식 값으로 정리해 세이브 오염을 막습니다.
+
 ---
 
 ## 6. Scoped Storage(Android 11~15) 한계 극복: 네이티브 스크립트 임베딩
@@ -107,7 +122,7 @@ Android 11+ 기기에서는 모바일 XAPK 설치기(SAI 등)가 `Android/data`�
 * `mod.js`를 APK의 `lib/arm64-v8a/libfrida-gadget.script.so`로 삽입.
 * `libfrida-gadget.config.so`의 경로를 상대 경로인 `"libfrida-gadget.script.so"`로 설정 (`on_change: "ignore"`).
 * 태그 아이콘 또한 `lib/arm64-v8a/libhwa_tag_icon.so`로 동봉하여 배포.
-* 결과: 별도의 외부 파일 배치 없이도 XAPK 설치만으로 100% 독립 실행 가능.
+* 결과: 별도의 외부 파일 배치 없이도 XAPK 설치만으로 100% 독립 실행 가능. **USB 디버깅이나 PC 연결 없이도** 배포된 XAPK를 받아 보조 앱(뮤즈대시 모드 비서)의 XAPK 인스톨러로 설치하기만 하면 바로 실행할 수 있습니다.
 
 ---
 

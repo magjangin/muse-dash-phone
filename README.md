@@ -1,3 +1,5 @@
+[한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
+
 # muse-dash-phone 🎵📱
 
 **Muse Dash Android에서 내가 만든 BMS 커스텀 차트를 플레이하는 모드**입니다.

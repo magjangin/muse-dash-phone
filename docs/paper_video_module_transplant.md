@@ -1,3 +1,5 @@
+[한국어](paper_video_module_transplant.md) · [English](paper_video_module_transplant.en.md) · [日本語](paper_video_module_transplant.ja.md) · [简体中文](paper_video_module_transplant.zh-CN.md)
+
 # [기술 논문] 스트리핑된 Unity 비디오 모듈의 안드로이드 이식: 동일 버전 엔진 교체와 C# 래퍼 없는 VideoPlayer 구동
 
 **Transplanting a Stripped Unity Video Module on Android: Same-Version Engine Replacement and Driving VideoPlayer without a Managed Wrapper**

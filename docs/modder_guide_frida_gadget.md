@@ -1,3 +1,5 @@
+[한국어](modder_guide_frida_gadget.md) · [English](modder_guide_frida_gadget.en.md) · [日本語](modder_guide_frida_gadget.ja.md) · [简体中文](modder_guide_frida_gadget.zh-CN.md)
+
 # 모더를 위한 기술 가이드: 왜 Frida Gadget이 핵심인가?
 ## (Modder's Guide: Why Frida Gadget is the Silver Bullet for Unity Android IL2CPP)
 

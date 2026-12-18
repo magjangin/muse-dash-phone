@@ -1,3 +1,5 @@
+[한국어](ARCHITECTURE.md) · [English](ARCHITECTURE.en.md) · [日本語](ARCHITECTURE.ja.md) · [简体中文](ARCHITECTURE.zh-CN.md)
+
 # 구조 설명 (Muse Dash Android 6.8.0, arm64-v8a)
 
 PC 모드 [muse-dash-test](https://github.com/magjangin/muse-dash-test)(MelonLoader + Harmony, C#)의 커스텀 차트 파이프라인을 **Frida Gadget + [frida-il2cpp-bridge](https://github.com/vfsfitvnm/frida-il2cpp-bridge)(TypeScript)** 로 옮긴 것입니다. MelonLoader/LemonLoader는 이 빌드에서 뜨지 않아 쓰지 않았습니다.

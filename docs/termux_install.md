@@ -1,3 +1,5 @@
+[한국어](termux_install.md) · [English](termux_install.en.md) · [日本語](termux_install.ja.md) · [简体中文](termux_install.zh-CN.md)
+
 # Termux 환경 단독 설치 가이드 및 아키텍처
 
 > **목표**: PC(Windows) 연결 없이, 안드로이드 기기 단독 환경(Termux)에서 정품 Muse Dash APK를 추출하여 Frida Gadget 복제 모드 패키지(`com.prpr.musedash.mod`)를 빌드하고 설치·구성하는 방법 안내.

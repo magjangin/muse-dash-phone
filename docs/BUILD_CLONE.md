@@ -1,3 +1,5 @@
+[한국어](BUILD_CLONE.md) · [English](BUILD_CLONE.en.md) · [日本語](BUILD_CLONE.ja.md) · [简体中文](BUILD_CLONE.zh-CN.md)
+
 # 복제 패키지(com.prpr.musedash.mod) 만들기
 
 원본 게임은 건드리지 않고, **내 기기에 설치된 Muse Dash를 패키지명만 바꿔 따로 하나 더 설치**합니다. 복제본에 Frida Gadget을 넣어 `mod.js`를 실행합니다. 루팅은 필요 없습니다.

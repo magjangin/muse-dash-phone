@@ -1,4 +1,4 @@
-[한국어](ARCHITECTURE.md) · [English](ARCHITECTURE.en.md) · [日本語](ARCHITECTURE.ja.md) · [简体中文](ARCHITECTURE.zh-CN.md)
+[한국어](../docs/ARCHITECTURE.md) · [English](../docs-en/ARCHITECTURE.md) · [日本語](../docs-ja/ARCHITECTURE.md) · [简体中文](ARCHITECTURE.md)
 
 > 本文档为韩语原版的翻译。
 

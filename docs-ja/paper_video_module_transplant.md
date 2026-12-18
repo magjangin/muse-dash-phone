@@ -1,4 +1,4 @@
-[한국어](paper_video_module_transplant.md) · [English](paper_video_module_transplant.en.md) · [日本語](paper_video_module_transplant.ja.md) · [简体中文](paper_video_module_transplant.zh-CN.md)
+[한국어](../docs/paper_video_module_transplant.md) · [English](../docs-en/paper_video_module_transplant.md) · [日本語](paper_video_module_transplant.md) · [简体中文](../docs-zh-CN/paper_video_module_transplant.md)
 
 > このドキュメントは韓国語版の翻訳です。
 
@@ -7,7 +7,7 @@
 - **著者:** 火平 (화영왕 / HwaYeongWang, Muse Dash Archive Project)
 - **対象:** *Muse Dash* Android v6.8.0 (versionCode 632), Unity 2019.4.41f1 (changeset `fb553f8fdd6c`), IL2CPP, `arm64-v8a`
 - **実験端末:** Galaxy S21 (SM-G991N), Android 15, Mali-G78, OpenGL ES 3.2 (`maxTextureSize = 16383`)
-- **先行ドキュメント:** [非ルート環境における Unity IL2CPP モバイルゲーム Modding のパラダイムシフト](paper_frida_gadget_android_modding.ja.md) (Frida Gadget 注入アーキテクチャ)
+- **先行ドキュメント:** [非ルート環境における Unity IL2CPP モバイルゲーム Modding のパラダイムシフト](paper_frida_gadget_android_modding.md) (Frida Gadget 注入アーキテクチャ)
 - **日付:** 2026年11月21日 (改訂: 2026年11月29日)
 
 ---

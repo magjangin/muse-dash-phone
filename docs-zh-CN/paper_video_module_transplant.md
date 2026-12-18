@@ -1,4 +1,4 @@
-[한국어](paper_video_module_transplant.md) · [English](paper_video_module_transplant.en.md) · [日本語](paper_video_module_transplant.ja.md) · [简体中文](paper_video_module_transplant.zh-CN.md)
+[한국어](../docs/paper_video_module_transplant.md) · [English](../docs-en/paper_video_module_transplant.md) · [日本語](../docs-ja/paper_video_module_transplant.md) · [简体中文](paper_video_module_transplant.md)
 
 > 本文档为韩语原版的翻译。
 
@@ -7,7 +7,7 @@
 - **作者：** 火平 (화영왕 / HwaYeongWang, Muse Dash Archive Project)
 - **目标对象：** *Muse Dash* Android v6.8.0 (versionCode 632), Unity 2019.4.41f1 (changeset `fb553f8fdd6c`), IL2CPP, `arm64-v8a`
 - **测试设备：** Galaxy S21 (SM-G991N), Android 15, Mali-G78, OpenGL ES 3.2 (`maxTextureSize = 16383`)
-- **先导文档：** [非 Root 环境下 Unity IL2CPP 移动游戏 Mod 开发的范式转移](paper_frida_gadget_android_modding.zh-CN.md) (Frida Gadget 注入架构)
+- **先导文档：** [非 Root 环境下 Unity IL2CPP 移动游戏 Mod 开发的范式转移](paper_frida_gadget_android_modding.md) (Frida Gadget 注入架构)
 - **日期：** 2026年11月21日 (修订：2026年11月29日)
 
 ---

@@ -1,4 +1,4 @@
-[한국어](termux_install.md) · [English](termux_install.en.md) · [日本語](termux_install.ja.md) · [简体中文](termux_install.zh-CN.md)
+[한국어](../docs/termux_install.md) · [English](../docs-en/termux_install.md) · [日本語](termux_install.md) · [简体中文](../docs-zh-CN/termux_install.md)
 
 > このドキュメントは韓国語版の翻訳です。
 
@@ -6,7 +6,7 @@
 
 > **目標:** PC（Windows）に接続せず、Android 端末単体環境（Termux）上で正規 Muse Dash APK を抽出し、Frida Gadget クローン Mod パッケージ（`com.prpr.musedash.mod`）をビルド・インストール・構成する方法を案内します。
 
-> **参考:** 自動化スクリプト（`install/install-termux.sh`）はまだリポジトリに含まれていません。Termux で進める際は、以下の必須ツールとワイヤレスデバッグ手順をもとに [手動クローンビルド手順 (BUILD_CLONE.ja.md)](BUILD_CLONE.ja.md) のステップを直接実行してください。
+> **参考:** 自動化スクリプト（`install/install-termux.sh`）はまだリポジトリに含まれていません。Termux で進める際は、以下の必須ツールとワイヤレスデバッグ手順をもとに [手動クローンビルド手順 (BUILD_CLONE.md)](BUILD_CLONE.md) のステップを直接実行してください。
 
 ---
 
@@ -50,7 +50,7 @@ Termux は Android aarch64（ARM64）ネイティブ Linux 環境、Java ラン�
 
 ## 4. Termux 手動インストールフロー
 
-> 現在、ワンクリックの `install/install-termux.sh` ファイルは配布されていません。以下の順序で必須パッケージをインストールし、ワイヤレスデバッグを接続した上で [BUILD_CLONE.ja.md](BUILD_CLONE.ja.md) のコマンドを実行してください。
+> 現在、ワンクリックの `install/install-termux.sh` ファイルは配布されていません。以下の順序で必須パッケージをインストールし、ワイヤレスデバッグを接続した上で [BUILD_CLONE.md](BUILD_CLONE.md) のコマンドを実行してください。
 
 ```bash
 # 1. 必須パッケージのインストール
@@ -65,4 +65,4 @@ adb pair localhost:<ペアリングポート>
 adb connect localhost:<接続ポート>
 ```
 
-接続後は [BUILD_CLONE.ja.md](BUILD_CLONE.ja.md) のステップ 1〜7（`adb shell pm path`, `apktool`, `AndroidManifest.xml`/`smali` 修正, `uber-apk-signer`, `adb install`, OBB コピー）をそのまま実行し、`mod.js` を `/sdcard/Android/data/com.prpr.musedash.mod/files/mod.js` に配置すれば完了です。
+接続後は [BUILD_CLONE.md](BUILD_CLONE.md) のステップ 1〜7（`adb shell pm path`, `apktool`, `AndroidManifest.xml`/`smali` 修正, `uber-apk-signer`, `adb install`, OBB コピー）をそのまま実行し、`mod.js` を `/sdcard/Android/data/com.prpr.musedash.mod/files/mod.js` に配置すれば完了です。

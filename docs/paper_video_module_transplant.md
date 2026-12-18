@@ -1,4 +1,4 @@
-[한국어](paper_video_module_transplant.md) · [English](paper_video_module_transplant.en.md) · [日本語](paper_video_module_transplant.ja.md) · [简体中文](paper_video_module_transplant.zh-CN.md)
+[한국어](paper_video_module_transplant.md) · [English](../docs-en/paper_video_module_transplant.md) · [日本語](../docs-ja/paper_video_module_transplant.md) · [简体中文](../docs-zh-CN/paper_video_module_transplant.md)
 
 # [기술 논문] 스트리핑된 Unity 비디오 모듈의 안드로이드 이식: 동일 버전 엔진 교체와 C# 래퍼 없는 VideoPlayer 구동
 

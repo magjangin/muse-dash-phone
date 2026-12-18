@@ -1,4 +1,4 @@
-[한국어](BUILD_CLONE.md) · [English](BUILD_CLONE.en.md) · [日本語](BUILD_CLONE.ja.md) · [简体中文](BUILD_CLONE.zh-CN.md)
+[한국어](../docs/BUILD_CLONE.md) · [English](../docs-en/BUILD_CLONE.md) · [日本語](../docs-ja/BUILD_CLONE.md) · [简体中文](BUILD_CLONE.md)
 
 > 本文档为韩语原版的翻译。
 

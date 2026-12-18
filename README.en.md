@@ -20,7 +20,7 @@ Everything below has been verified on a real device (Galaxy S21, Android 15).
 - **BMS → note injection** — Fully compatible with the PC mod's BMS parser and WAV rules. Full support for normal notes, long notes (holds), mashers, simultaneous hits, ghosts, hearts, music notes, and dt (lead-in display time).
 - **AutoPlay** — Flawless automatic play through the whole song, with the Sleepwalker Girl Rin animation.
 - **Forced Perfect & All-Perfect effect (All-Perfect)** — Promotes every hit judgment to PERFECT and shows a golden "ALL PERFECT !" banner on the clear (victory) screen. An AP is only recognized for a full combo with Great, Miss, and Cool all at 0 and 100% accuracy (a run where nothing was hit is not an AP).
-- **BGA background video playback (requires an engine-swapped APK)** — The Unity video module stripped from the game build is restored in an APK whose `libunity.so` has been replaced with an unstripped Unity runtime of the same version (2019.4.41f1), and the song folder's `.mp4` is laid behind the notes as the background (same look as on PC, kept during Fever, 8–9 ms from the BGM on average). The install script and release mod.js in this repository alone do not swap the engine, so BGA stays off. How it works: [docs/paper_video_module_transplant.en.md](docs/paper_video_module_transplant.en.md).
+- **BGA background video playback (requires an engine-swapped APK)** — The Unity video module stripped from the game build is restored in an APK whose `libunity.so` has been replaced with an unstripped Unity runtime of the same version (2019.4.41f1), and the song folder's `.mp4` is laid behind the notes as the background (same look as on PC, kept during Fever, 8–9 ms from the BGM on average). The install script and release mod.js in this repository alone do not swap the engine, so BGA stays off. How it works: [docs-en/paper_video_module_transplant.md](docs-en/paper_video_module_transplant.md).
 - **Fever charge control (Fever)** — The `피버충전금지` (no Fever charge) option can block Fever from triggering.
 - **Main song BGM & high-precision sync** — Plays `music.ogg` from the song folder. Measured music − game clock sync: **+0.008 s**.
 - **Boss swap & scene transitions** — Automatically picks the first boss from the BMS and swaps bosses mid-song (`swap:<boss>:<scene>`), and automatically restores the **judgment target rings (HitPoints)** that go missing when the scene changes.
@@ -85,7 +85,7 @@ The PC mod's settings system has been ported to Android. The settings file is cr
 
 ## 📦 What you need
 
-- **A Windows PC** and a USB cable (or a [Termux environment](docs/termux_install.en.md) for running on the phone alone)
+- **A Windows PC** and a USB cable (or a [Termux environment](docs-en/termux_install.md) for running on the phone alone)
 - **Java 17 or later (JDK)** — [Eclipse Temurin](https://adoptium.net) recommended
 - **Node.js 20 or later** — used for bundling the TypeScript mod
 - **An Android device** with the legitimately owned Muse Dash 6.8.0 installed from the Play Store and its 2 GB of assets fully downloaded
@@ -113,7 +113,7 @@ What the script does:
 4. Automatically places the built `mod.js` on the device
 
 > **📱 Want to install on the phone alone, without a PC?**  
-> A one-click automatic script for Termux has not been released yet. Instead, the [Termux installation guide (docs/termux_install.en.md)](docs/termux_install.en.md) walks you through a **manual installation** using wireless debugging (`adb pair` / `adb connect`) and the Termux packages (`openjdk-17`, `android-tools`, `xz-utils`, `curl`).
+> A one-click automatic script for Termux has not been released yet. Instead, the [Termux installation guide (docs-en/termux_install.md)](docs-en/termux_install.md) walks you through a **manual installation** using wireless debugging (`adb pair` / `adb connect`) and the Termux packages (`openjdk-17`, `android-tools`, `xz-utils`, `curl`).
 
 ### 3. Quick updates after editing the mod source
 After editing the TypeScript code, you do not need to reinstall the APK; just push `mod.js` and it updates immediately:

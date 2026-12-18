@@ -1,4 +1,4 @@
-[한국어](paper_frida_gadget_android_modding.md) · [English](paper_frida_gadget_android_modding.en.md) · [日本語](paper_frida_gadget_android_modding.ja.md) · [简体中文](paper_frida_gadget_android_modding.zh-CN.md)
+[한국어](../docs/paper_frida_gadget_android_modding.md) · [English](paper_frida_gadget_android_modding.md) · [日本語](../docs-ja/paper_frida_gadget_android_modding.md) · [简体中文](../docs-zh-CN/paper_frida_gadget_android_modding.md)
 
 > This is a translation of the Korean document.
 
@@ -237,7 +237,7 @@ Ported the PC mod's external BMS (Be-Music Source) chart parser and runtime inje
 Mobile builds strip `UnityEngine.VideoModule`, preventing normal use of Unity `VideoPlayer`.
 - **Attempted solution:** Invoked Frida's Java bridge (`Java.perform`) to instantiate Android's native `android.media.MediaPlayer` + `android.view.TextureView` dynamically, intending to overlay a 60fps hardware-accelerated video layer.
 
-> **Correction (2026-11-21):** The `MediaPlayer` + `TextureView` approach in this section actually never played once. Hardware acceleration is disabled on the Unity window so no `TextureView` surface was created, and the early snippet used global `Java` removed in Frida 17. Even after fixing with `SurfaceView`, the opaque buffer forced video on top of gameplay notes. Today we replace the stripped engine binary with an unstripped Unity runtime of the exact same version and drive `VideoPlayer` without a C# wrapper to render true behind-note BGA. Details in [Transplanting a Stripped Unity Video Module on Android](paper_video_module_transplant.en.md).
+> **Correction (2026-11-21):** The `MediaPlayer` + `TextureView` approach in this section actually never played once. Hardware acceleration is disabled on the Unity window so no `TextureView` surface was created, and the early snippet used global `Java` removed in Frida 17. Even after fixing with `SurfaceView`, the opaque buffer forced video on top of gameplay notes. Today we replace the stripped engine binary with an unstripped Unity runtime of the exact same version and drive `VideoPlayer` without a C# wrapper to render true behind-note BGA. Details in [Transplanting a Stripped Unity Video Module on Android](paper_video_module_transplant.md).
 
 ### 5.3 All-Perfect Visuals & Autoplay
 - Intercepts `GameTouchPlay.TouchResult` to promote hits (`Miss=1`, `Cool=2`, `Great=3`) to `Perfect(4)` in real time.

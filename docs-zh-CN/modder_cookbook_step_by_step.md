@@ -1,4 +1,4 @@
-[한국어](modder_cookbook_step_by_step.md) · [English](modder_cookbook_step_by_step.en.md) · [日本語](modder_cookbook_step_by_step.ja.md) · [简体中文](modder_cookbook_step_by_step.zh-CN.md)
+[한국어](../docs/modder_cookbook_step_by_step.md) · [English](../docs-en/modder_cookbook_step_by_step.md) · [日本語](../docs-ja/modder_cookbook_step_by_step.md) · [简体中文](modder_cookbook_step_by_step.md)
 
 > 本文档为韩语原版的翻译。
 

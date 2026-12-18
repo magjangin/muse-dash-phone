@@ -20,7 +20,7 @@
 - **BMS → 音符注入** — 与 PC 模组的 BMS 解析器和 WAV 规则完全兼容。完整支持普通音符、长条（长按）、连打、同时击打、幽灵音符、爱心、音符道具和 dt（提前显示时间）。
 - **自动演奏（AutoPlay）** — 配合 梦游少女 凛 的演出，全程完美自动演奏。
 - **强制 Perfect 与全 Perfect 演出（All-Perfect）** — 将所有击打判定提升为 PERFECT，并在通关胜利界面显示“ALL PERFECT !”金色横幅。只有在全连击且 Great、Miss、Cool 均为 0、准确率为 100% 时才认定为 AP（一个音符都没打的局不算 AP）。
-- **BGA 背景视频播放（需要替换引擎的 APK）** — 游戏构建中裁掉了 Unity 视频模块；在将 `libunity.so` 替换为同版本（2019.4.41f1）未裁剪 Unity 运行时的 APK 中恢复该模块，并将曲目文件夹中的 `.mp4` 铺在音符后方作为背景（与 PC 外观相同，Fever 期间保持显示，与 BGM 平均相差 8~9 ms）。仅靠本仓库的安装脚本和发布版 mod.js 不会替换引擎，因此 BGA 处于关闭状态。原理：[docs/paper_video_module_transplant.zh-CN.md](docs/paper_video_module_transplant.zh-CN.md)。
+- **BGA 背景视频播放（需要替换引擎的 APK）** — 游戏构建中裁掉了 Unity 视频模块；在将 `libunity.so` 替换为同版本（2019.4.41f1）未裁剪 Unity 运行时的 APK 中恢复该模块，并将曲目文件夹中的 `.mp4` 铺在音符后方作为背景（与 PC 外观相同，Fever 期间保持显示，与 BGM 平均相差 8~9 ms）。仅靠本仓库的安装脚本和发布版 mod.js 不会替换引擎，因此 BGA 处于关闭状态。原理：[docs-zh-CN/paper_video_module_transplant.md](docs-zh-CN/paper_video_module_transplant.md)。
 - **Fever 充能控制（Fever）** — 可通过 `피버충전금지`（禁止 Fever 充能）选项阻止 Fever 触发。
 - **正曲 BGM 与高精度同步** — 播放曲目文件夹中的 `music.ogg`。实测音乐 − 游戏时钟的同步误差为 **+0.008 秒**。
 - **Boss 替换与场景切换** — 自动选择 BMS 中的第一个 Boss 并支持中途替换 Boss（`swap:<Boss>:<场景>`），并自动恢复场景切换时丢失的**判定靶环（HitPoints）**。
@@ -85,7 +85,7 @@
 
 ## 📦 准备工作
 
-- **Windows PC** 和 USB 数据线（或者仅用手机运行时使用 [Termux 环境](docs/termux_install.zh-CN.md)）
+- **Windows PC** 和 USB 数据线（或者仅用手机运行时使用 [Termux 环境](docs-zh-CN/termux_install.md)）
 - **Java 17 及以上（JDK）** — 推荐 [Eclipse Temurin](https://adoptium.net)
 - **Node.js 20 及以上** — 用于打包 TypeScript 模组
 - **安卓设备**：已从 Play 商店获取正版 Muse Dash 6.8.0，并已下载完 2GB 的资源
@@ -113,7 +113,7 @@ npm run build
 4. 自动将构建好的 `mod.js` 放到设备上
 
 > **📱 想不用 PC、仅用手机安装？**  
-> 用于 Termux 的一键自动脚本尚未发布。作为替代，[Termux 安装指南（docs/termux_install.zh-CN.md）](docs/termux_install.zh-CN.md)介绍了使用无线调试（`adb pair` / `adb connect`）和 Termux 软件包（`openjdk-17`、`android-tools`、`xz-utils`、`curl`）的**手动安装步骤**。
+> 用于 Termux 的一键自动脚本尚未发布。作为替代，[Termux 安装指南（docs-zh-CN/termux_install.md）](docs-zh-CN/termux_install.md)介绍了使用无线调试（`adb pair` / `adb connect`）和 Termux 软件包（`openjdk-17`、`android-tools`、`xz-utils`、`curl`）的**手动安装步骤**。
 
 ### 3. 修改模组源码后快速更新
 修改 TypeScript 代码后，无需重新安装 APK，只需推送 `mod.js` 即可立即更新：

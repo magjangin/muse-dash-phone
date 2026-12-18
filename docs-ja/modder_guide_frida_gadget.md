@@ -1,4 +1,4 @@
-[한국어](modder_guide_frida_gadget.md) · [English](modder_guide_frida_gadget.en.md) · [日本語](modder_guide_frida_gadget.ja.md) · [简体中文](modder_guide_frida_gadget.zh-CN.md)
+[한국어](../docs/modder_guide_frida_gadget.md) · [English](../docs-en/modder_guide_frida_gadget.md) · [日本語](modder_guide_frida_gadget.md) · [简体中文](../docs-zh-CN/modder_guide_frida_gadget.md)
 
 > このドキュメントは韓国語版の翻訳です。
 

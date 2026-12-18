@@ -1,4 +1,4 @@
-[한국어](paper_frida_gadget_android_modding.md) · [English](paper_frida_gadget_android_modding.en.md) · [日本語](paper_frida_gadget_android_modding.ja.md) · [简体中文](paper_frida_gadget_android_modding.zh-CN.md)
+[한국어](paper_frida_gadget_android_modding.md) · [English](../docs-en/paper_frida_gadget_android_modding.md) · [日本語](../docs-ja/paper_frida_gadget_android_modding.md) · [简体中文](../docs-zh-CN/paper_frida_gadget_android_modding.md)
 
 # [기술 백서/논문] 비루팅 환경에서 Unity IL2CPP 모바일 게임 모딩의 패러다임 전환: Frida Gadget 기반 인앱 런타임 인젝션 아키텍처
 

@@ -1,4 +1,4 @@
-[한국어](modder_cookbook_step_by_step.md) · [English](modder_cookbook_step_by_step.en.md) · [日本語](modder_cookbook_step_by_step.ja.md) · [简体中文](modder_cookbook_step_by_step.zh-CN.md)
+[한국어](modder_cookbook_step_by_step.md) · [English](../docs-en/modder_cookbook_step_by_step.md) · [日本語](../docs-ja/modder_cookbook_step_by_step.md) · [简体中文](../docs-zh-CN/modder_cookbook_step_by_step.md)
 
 # [실전 쿡북] 안드로이드 Unity IL2CPP 모딩 마스터 가이드: 기기 연결부터 PC 모드 이식까지의 전 과정 & 코드 스니펫
 

@@ -20,7 +20,7 @@ PC 版 MOD [muse-dash-test](https://github.com/magjangin/muse-dash-test)（Melon
 - **BMS → ノーツ注入** — PC 版 MOD の BMS パーサー・WAV ルールと完全互換です。通常ノーツ、ロングノーツ（ホールド）、連打、同時押し、ゴースト、ハート、音符、dt（先行表示時間）に完全対応しています。
 - **オートプレイ（AutoPlay）** — 夢遊少女 リン の演出とともに、全区間を完璧に自動演奏します。
 - **強制パーフェクト & オールパーフェクト演出（All-Perfect）** — すべての打撃判定を PERFECT に昇格させ、クリア後の勝利画面で「ALL PERFECT !」の金色バナーを表示します。AP は、フルコンボで Great・Miss・Cool がすべて 0 かつ精度 100% のときにのみ認められます（何も叩かなかったプレイは AP になりません）。
-- **BGA 背景動画の再生（エンジン差し替え APK が必要）** — ゲームのビルドで削られた Unity のビデオモジュールを、同じバージョン（2019.4.41f1）の削られていない Unity ランタイム `libunity.so` に差し替えた APK で復活させ、楽曲フォルダの `.mp4` をノーツの背後に背景として敷きます（PC と同じ見た目、フィーバー中も維持、BGM とのずれは平均 8〜9 ms）。このリポジトリのインストールスクリプトとリリース版 mod.js だけではエンジンが差し替わらないため、BGA はオフのまま動作します。仕組み: [docs/paper_video_module_transplant.ja.md](docs/paper_video_module_transplant.ja.md)。
+- **BGA 背景動画の再生（エンジン差し替え APK が必要）** — ゲームのビルドで削られた Unity のビデオモジュールを、同じバージョン（2019.4.41f1）の削られていない Unity ランタイム `libunity.so` に差し替えた APK で復活させ、楽曲フォルダの `.mp4` をノーツの背後に背景として敷きます（PC と同じ見た目、フィーバー中も維持、BGM とのずれは平均 8〜9 ms）。このリポジトリのインストールスクリプトとリリース版 mod.js だけではエンジンが差し替わらないため、BGA はオフのまま動作します。仕組み: [docs-ja/paper_video_module_transplant.md](docs-ja/paper_video_module_transplant.md)。
 - **フィーバーチャージ制御（Fever）** — `피버충전금지`（フィーバーチャージ禁止）オプションでフィーバーの発動をブロックできます。
 - **本編 BGM & 高精度シンク** — 楽曲フォルダの `music.ogg` を再生します。実測の音楽 − ゲーム時計のずれは **+0.008 秒**です。
 - **ボス差し替え & シーン切り替え** — BMS の最初のボスを自動選択し、途中でボスを差し替え（`swap:<ボス>:<シーン>`）、シーン変更時に失われる**判定ターゲットリング（HitPoints）**を自動で復元します。
@@ -85,7 +85,7 @@ PC 版 MOD の設定システムを Android に移植しました。ゲームを
 
 ## 📦 用意するもの
 
-- **Windows PC** と USB ケーブル（またはスマートフォン単体で実行する場合は [Termux 環境](docs/termux_install.ja.md)）
+- **Windows PC** と USB ケーブル（またはスマートフォン単体で実行する場合は [Termux 環境](docs-ja/termux_install.md)）
 - **Java 17 以上（JDK）** — [Eclipse Temurin](https://adoptium.net) を推奨
 - **Node.js 20 以上** — TypeScript MOD のバンドルに使用
 - **Android 端末**: Play ストアから正規品の Muse Dash 6.8.0 を入手し、2GB のアセットまでダウンロードが完了した状態
@@ -113,7 +113,7 @@ npm run build
 4. ビルドした `mod.js` を端末に自動配置
 
 > **📱 PC を使わずスマートフォン単体でインストールしたい場合は?**  
-> Termux 用のワンクリック自動スクリプトはまだ配布していません。代わりに、ワイヤレスデバッグ（`adb pair` / `adb connect`）と Termux パッケージ（`openjdk-17`、`android-tools`、`xz-utils`、`curl`）を使った**手動インストール手順**を [Termux インストールガイド（docs/termux_install.ja.md）](docs/termux_install.ja.md)で案内しています。
+> Termux 用のワンクリック自動スクリプトはまだ配布していません。代わりに、ワイヤレスデバッグ（`adb pair` / `adb connect`）と Termux パッケージ（`openjdk-17`、`android-tools`、`xz-utils`、`curl`）を使った**手動インストール手順**を [Termux インストールガイド（docs-ja/termux_install.md）](docs-ja/termux_install.md)で案内しています。
 
 ### 3. MOD ソース修正後の素早い更新
 TypeScript コードを修正した後は、APK を再インストールする必要はなく、`mod.js` だけをプッシュすればすぐに更新されます:

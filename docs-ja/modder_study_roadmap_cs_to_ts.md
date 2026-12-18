@@ -1,4 +1,4 @@
-[한국어](modder_study_roadmap_cs_to_ts.md) · [English](modder_study_roadmap_cs_to_ts.en.md) · [日本語](modder_study_roadmap_cs_to_ts.ja.md) · [简体中文](modder_study_roadmap_cs_to_ts.zh-CN.md)
+[한국어](../docs/modder_study_roadmap_cs_to_ts.md) · [English](../docs-en/modder_study_roadmap_cs_to_ts.md) · [日本語](modder_study_roadmap_cs_to_ts.md) · [简体中文](../docs-zh-CN/modder_study_roadmap_cs_to_ts.md)
 
 > このドキュメントは韓国語版の翻訳です。
 

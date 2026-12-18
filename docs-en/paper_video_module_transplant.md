@@ -1,4 +1,4 @@
-[한국어](paper_video_module_transplant.md) · [English](paper_video_module_transplant.en.md) · [日本語](paper_video_module_transplant.ja.md) · [简体中文](paper_video_module_transplant.zh-CN.md)
+[한국어](../docs/paper_video_module_transplant.md) · [English](paper_video_module_transplant.md) · [日本語](../docs-ja/paper_video_module_transplant.md) · [简体中文](../docs-zh-CN/paper_video_module_transplant.md)
 
 > This is a translation of the Korean document.
 
@@ -7,7 +7,7 @@
 - **Author:** Hwapyeong (화영왕, Muse Dash Archive Project)
 - **Target:** *Muse Dash* Android v6.8.0 (versionCode 632), Unity 2019.4.41f1 (changeset `fb553f8fdd6c`), IL2CPP, `arm64-v8a`
 - **Test Device:** Galaxy S21 (SM-G991N), Android 15, Mali-G78, OpenGL ES 3.2 (`maxTextureSize = 16383`)
-- **Predecessor Document:** [A Paradigm Shift in Modding Unity IL2CPP Mobile Games in a Non-Rooted Environment](paper_frida_gadget_android_modding.en.md) (Frida Gadget injection architecture)
+- **Predecessor Document:** [A Paradigm Shift in Modding Unity IL2CPP Mobile Games in a Non-Rooted Environment](paper_frida_gadget_android_modding.md) (Frida Gadget injection architecture)
 - **Date:** November 21, 2026 (Revised: November 29, 2026)
 
 ---

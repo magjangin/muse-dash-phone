@@ -1,4 +1,4 @@
-[한국어](modder_study_roadmap_cs_to_ts.md) · [English](modder_study_roadmap_cs_to_ts.en.md) · [日本語](modder_study_roadmap_cs_to_ts.ja.md) · [简体中文](modder_study_roadmap_cs_to_ts.zh-CN.md)
+[한국어](modder_study_roadmap_cs_to_ts.md) · [English](../docs-en/modder_study_roadmap_cs_to_ts.md) · [日本語](../docs-ja/modder_study_roadmap_cs_to_ts.md) · [简体中文](../docs-zh-CN/modder_study_roadmap_cs_to_ts.md)
 
 # [모더 학습 가이드] C# 모더를 위한 안드로이드 리버스 엔지니어링 & Frida 마스터 로드맵
 

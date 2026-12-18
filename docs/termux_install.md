@@ -1,4 +1,4 @@
-[한국어](termux_install.md) · [English](termux_install.en.md) · [日本語](termux_install.ja.md) · [简体中文](termux_install.zh-CN.md)
+[한국어](termux_install.md) · [English](../docs-en/termux_install.md) · [日本語](../docs-ja/termux_install.md) · [简体中文](../docs-zh-CN/termux_install.md)
 
 # Termux 환경 단독 설치 가이드 및 아키텍처
 

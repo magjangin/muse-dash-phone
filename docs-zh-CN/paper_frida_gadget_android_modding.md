@@ -1,4 +1,4 @@
-[한국어](paper_frida_gadget_android_modding.md) · [English](paper_frida_gadget_android_modding.en.md) · [日本語](paper_frida_gadget_android_modding.ja.md) · [简体中文](paper_frida_gadget_android_modding.zh-CN.md)
+[한국어](../docs/paper_frida_gadget_android_modding.md) · [English](../docs-en/paper_frida_gadget_android_modding.md) · [日本語](../docs-ja/paper_frida_gadget_android_modding.md) · [简体中文](paper_frida_gadget_android_modding.md)
 
 > 本文档为韩语原版的翻译。
 
@@ -237,7 +237,7 @@ Il2Cpp.perform(() => {
 Unity 移动端构建裁剪 (Stripping) 掉了 `UnityEngine.VideoModule`，无法直接使用 Unity `VideoPlayer`。
 - **曾尝试的方案：** 调用 Frida Java 运行时桥 (`Java.perform`) 动态创建安卓原生 `android.media.MediaPlayer` 与 `android.view.TextureView`，试图叠加 60fps 硬件加速视频层。
 
-> **勘误 (2026-11-21)：** 本节中的 MediaPlayer + TextureView 方案实际上一次也未能播放成功。由于 Unity 窗口关闭了硬件加速导致无法生成 TextureView 表面，且早期代码使用了在 Frida 17 中已移除的全局 `Java`。即使用 `SurfaceView` 修复后，不透明缓冲也迫使视频盖在游戏画面上方。目前改用同版本未裁剪 Unity 引擎替换并无 C# 包装器直接驱动 `VideoPlayer`，真正将视频铺到音符后方作为背景。详见 [被裁剪 Unity 视频模块的安卓移植](paper_video_module_transplant.zh-CN.md)。
+> **勘误 (2026-11-21)：** 本节中的 MediaPlayer + TextureView 方案实际上一次也未能播放成功。由于 Unity 窗口关闭了硬件加速导致无法生成 TextureView 表面，且早期代码使用了在 Frida 17 中已移除的全局 `Java`。即使用 `SurfaceView` 修复后，不透明缓冲也迫使视频盖在游戏画面上方。目前改用同版本未裁剪 Unity 引擎替换并无 C# 包装器直接驱动 `VideoPlayer`，真正将视频铺到音符后方作为背景。详见 [被裁剪 Unity 视频模块的安卓移植](paper_video_module_transplant.md)。
 
 ### 5.3 全 Perfect 判定演出与自动演奏
 - 拦截 `GameTouchPlay.TouchResult` 将击打判定 (Miss=1, Cool=2, Great=3) 实时提升为 Perfect(4)。

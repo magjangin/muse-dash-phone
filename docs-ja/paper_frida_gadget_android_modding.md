@@ -1,4 +1,4 @@
-[한국어](paper_frida_gadget_android_modding.md) · [English](paper_frida_gadget_android_modding.en.md) · [日本語](paper_frida_gadget_android_modding.ja.md) · [简体中文](paper_frida_gadget_android_modding.zh-CN.md)
+[한국어](../docs/paper_frida_gadget_android_modding.md) · [English](../docs-en/paper_frida_gadget_android_modding.md) · [日本語](paper_frida_gadget_android_modding.md) · [简体中文](../docs-zh-CN/paper_frida_gadget_android_modding.md)
 
 > このドキュメントは韓国語版の翻訳です。
 
@@ -238,7 +238,7 @@ PC 版 MOD の中核機能である外部 BMS (Be-Music Source) 譜面パース�
 Unity モバイルビルドでは `UnityEngine.VideoModule` がストリッピング (Stripping) されており、Unity VideoPlayer を使えない制約が存在した。
 - **試みた解法:** Frida の Java ランタイムブリッジ (`Java.perform`) を呼び、Android ネイティブ `android.media.MediaPlayer` と `android.view.TextureView` を動的生成して 60fps 映像レイヤーのオーバーレイを企図。
 
-> **訂正 (2026-11-21):** この節の MediaPlayer + TextureView 方式は実際には一度も再生されなかった。Unity ウィンドウがハードウェアアクセラレーション無効で TextureView サーフェスが生成されず、初期コードが Frida 17 で消えたグローバル `Java` を使っていたためである。修正後も `SurfaceView` の不透明制約により映像がゲーム画面を覆ってしまった。現在は同バージョンの未ストリッピング Unity エンジンへ差し替え、C# ラッパーなしで `VideoPlayer` を駆動して真の背景へ映像を敷いている。詳細は [ストリッピングされた Unity ビデオモジュールの Android 移植](paper_video_module_transplant.ja.md)。
+> **訂正 (2026-11-21):** この節の MediaPlayer + TextureView 方式は実際には一度も再生されなかった。Unity ウィンドウがハードウェアアクセラレーション無効で TextureView サーフェスが生成されず、初期コードが Frida 17 で消えたグローバル `Java` を使っていたためである。修正後も `SurfaceView` の不透明制約により映像がゲーム画面を覆ってしまった。現在は同バージョンの未ストリッピング Unity エンジンへ差し替え、C# ラッパーなしで `VideoPlayer` を駆動して真の背景へ映像を敷いている。詳細は [ストリッピングされた Unity ビデオモジュールの Android 移植](paper_video_module_transplant.md)。
 
 ### 5.3 オールパーフェクト (All-Perfect) 判定演出およびオートプレイ
 - `GameTouchPlay.TouchResult` 横取りによりヒット判定 (Miss=1, Cool=2, Great=3) を Perfect(4) へリアルタイム昇格。

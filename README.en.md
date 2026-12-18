@@ -18,7 +18,7 @@ Everything below has been verified on a real device (Galaxy S21, Android 15).
 - **"Experimental Mode" (`실험 모드`) custom tag** — A new tag with its own icon appears in the tag list on the song select screen, and custom songs appear under it in the **"Experimental Album" (`실험 앨범`)**.
 - **Virtual song `1999-N` system** — One song folder is one song. Title, composer, level designer, difficulty, **jacket**, and **preview** are all displayed correctly.
 - **BMS → note injection** — Fully compatible with the PC mod's BMS parser and WAV rules. Full support for normal notes, long notes (holds), mashers, simultaneous hits, ghosts, hearts, music notes, and dt (lead-in display time).
-- **AutoPlay** — Flawless automatic play through the whole song, with the Sleepwalker Rin animation.
+- **AutoPlay** — Flawless automatic play through the whole song, with the Sleepwalker Girl Rin animation.
 - **Forced Perfect & All-Perfect effect (All-Perfect)** — Promotes every hit judgment to PERFECT and shows a golden "ALL PERFECT !" banner on the clear (victory) screen. An AP is only recognized for a full combo with Great, Miss, and Cool all at 0 and 100% accuracy (a run where nothing was hit is not an AP).
 - **BGA background video playback (requires an engine-swapped APK)** — The Unity video module stripped from the game build is restored in an APK whose `libunity.so` has been replaced with an unstripped Unity runtime of the same version (2019.4.41f1), and the song folder's `.mp4` is laid behind the notes as the background (same look as on PC, kept during Fever, 8–9 ms from the BGM on average). The install script and release mod.js in this repository alone do not swap the engine, so BGA stays off. How it works: [docs/paper_video_module_transplant.md](docs/paper_video_module_transplant.md).
 - **Fever charge control (Fever)** — The `피버충전금지` (no Fever charge) option can block Fever from triggering.
@@ -60,7 +60,7 @@ The PC mod's settings system has been ported to Android. The settings file is cr
 
 | Setting | Default | Description |
 |---|:---:|---|
-| **`오토플레이`** (autoplay) | `false` | When set to `true`, Sleepwalker Rin (zzz animation) appears and every note is played automatically |
+| **`오토플레이`** (autoplay) | `false` | When set to `true`, Sleepwalker Girl Rin (zzz animation) appears and every note is played automatically |
 | **`강제퍼펙트`** (forced Perfect) | `true` | Corrects every hit (Miss/Cool/Great) to Perfect and shows the golden ALL PERFECT banner on victory |
 | **`피버충전금지`** (no Fever charge) | `false` | When set to `true`, blocks the Fever gauge from charging (Fever disabled mode) |
 | **`시네마`** (cinema) | `true` | Enables BGA background video playback when the song folder has an `.mp4` |

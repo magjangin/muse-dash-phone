@@ -153,6 +153,13 @@ export function regularFileSize(path: string): number {
     return statBuf.add(48).readS64().toNumber();
 }
 
+/** 일반 파일의 크기(바이트)와 수정 시각(ms). 없거나 폴더면 null. */
+export function regularFileStat(path: string): { size: number; mtime: number } | null {
+    const size = regularFileSize(path);
+    if (size < 0) return null;
+    return { size, mtime: statBuf.add(88).readS64().toNumber() * 1000 + Math.floor(statBuf.add(96).readS64().toNumber() / 1e6) };
+}
+
 /** 일반 파일의 (크기:mtime초:mtime나노초) 문자열. 없거나 폴더면 null. */
 export function fileStamp(path: string): string | null {
     if ((statNative(Memory.allocUtf8String(path), statBuf) as number) !== 0) return null;

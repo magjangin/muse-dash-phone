@@ -28,6 +28,7 @@ const sc = await import(pathToFileURL(join(src, "saveCleanRules.ts")).href);
 const ss = await import(pathToFileURL(join(src, "saveSelectionRules.ts")).href);
 const bp = await import(pathToFileURL(join(src, "bms", "parser.ts")).href);
 const hu = await import(pathToFileURL(join(src, "hiddenUnlockText.ts")).href);
+const ar = await import(pathToFileURL(join(src, "hwa", "assistantRules.ts")).href);
 
 let fails = 0, passes = 0;
 function eq(a, b, msg) {
@@ -52,6 +53,31 @@ for (const [name, f] of Object.entries(fx)) {
     const r = td.decodeTextBytes(Uint8Array.from(f.bytes), fromFixture(f));
     eq(r.text, f.text, `${name} text`);
     eq(r.encoding, expectEnc[name], `${name} encoding`);
+}
+
+// 비서 앱 동기화 규칙
+{
+    const st = (size, mtime) => ({ size, mtime });
+    eq(ar.needsCopy(st(10, 500), null, undefined), true, "sync: 새 파일은 복사");
+    eq(ar.needsCopy(st(10, 500), st(9, 900), st(9, 400)), true, "sync: 크기가 다르면 복사");
+    eq(ar.needsCopy(st(10, 500), st(10, 900), st(10, 500)), false, "sync: 기록과 같으면 건너뜀");
+    eq(ar.needsCopy(st(10, 600), st(10, 900), st(10, 500)), true, "sync: 같은 크기로 고친 파일은 복사");
+    eq(ar.needsCopy(st(10, 400), st(10, 900), st(10, 500)), true, "sync: 더 옛날 시각의 파일로 바꿔도 복사");
+    eq(ar.needsCopy(st(10, 500), st(10, 900), undefined), false, "sync: 기록 없고 복사 뒤 안 바뀌었으면 건너뜀");
+    eq(ar.needsCopy(st(10, 950), st(10, 900), undefined), true, "sync: 기록 없어도 복사 뒤에 바뀌었으면 복사");
+    eq(ar.needsCopy(st(10, 0), st(10, 900), st(10, 500)), false, "sync: 원본 시각을 모르면 크기만 비교");
+
+    const record = new Map([["old.bms", st(3, 30)], ["info.txt", st(1, 10)], ["sub/a.wav", st(2, 20)]]);
+    const text = ar.formatSyncRecord(record);
+    eq(ar.formatSyncRecord(ar.parseSyncRecord(text)), text, "sync: 기록 왕복");
+    eq(ar.formatSyncRecord(new Map([...record].reverse())), text, "sync: 기록은 순서와 무관하게 같은 글");
+    eq(ar.staleFiles(record, new Set(["info.txt", "new.bms", "sub/a.wav"])).join(), "old.bms", "sync: 이름 바꾼 옛 파일만 지움");
+    eq(ar.staleFiles(record, new Set(["Info.txt", "OLD.bms", "sub/A.wav"])).length, 0, "sync: 대소문자만 바뀐 이름은 같은 파일이라 안 지움");
+    eq(ar.staleFiles(null, new Set()).length, 0, "sync: 기록이 없으면 아무것도 안 지움");
+    for (const bad of ["", "  \n", "{", "[]", "null", '{"files":[]}', '{"v":1}']) eq(ar.parseSyncRecord(bad), null, `sync: 깨진 기록 ${JSON.stringify(bad)}`);
+    eq(ar.parseSyncRecord('{"files":{"a":[1,2],"b":["x",2],"c":3}}').size, 1, "sync: 잘못된 항목만 버림");
+    eq(ar.canRemoveMissingSongs(0), false, "sync: 빈 목록이면 곡을 지우지 않음");
+    eq(ar.canRemoveMissingSongs(1), true, "sync: 목록이 있으면 사라진 곡을 정리");
 }
 
 // 잘린 선행 바이트 → 셋 다 실패 → lossy

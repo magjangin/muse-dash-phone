@@ -1,15 +1,15 @@
 // 뮤즈대시 모드 비서 앱(com.hwa.musedash.assistant)이 받은 곡을 앱 전용 폴더(HWA_DIR)로 가져온다.
 // Android 11+에서 게임은 공용 /MuseDash/hwa 안의 남이 만든 파일(.bms/.txt/.ogg)을 못 읽고,
 // 비서 앱은 게임의 Android/data 에 못 쓴다. 그래서 비서 앱이 읽기 전용 ContentProvider(SongProvider)를 열고
-// 게임에만 URI 읽기 권한을 주며, 여기서 Java로 그 목록을 받아 크기가 다른 파일만 복사한다.
+// 게임에만 URI 읽기 권한을 주며, 여기서 Java로 그 목록을 받아 바뀐 파일만 복사하고 원본에서 사라진 파일을 지운다(규칙: assistantRules.ts).
 import Java from "frida-java-bridge";
 import { MOD_DIR, log } from "../log.js";
-import { fileExists, listDir, regularFileSize, safeFileName } from "../native.js";
+import { fileExists, listDir, readText, regularFileStat, renameFile, safeFileName } from "../native.js";
+import { canRemoveMissingSongs, formatSyncRecord, needsCopy, parseSyncRecord, staleFiles } from "./assistantRules.js";
+import type { RemoteFile, SyncRecord } from "./assistantRules.js";
 
 const AUTHORITY = "content://com.hwa.musedash.assistant.songs";
 const MARKER = ".from_assistant";
-
-interface RemoteFile { path: string; size: number; }
 
 function fileUri(path: string): string {
     return `${AUTHORITY}/file/${path.split("/").map(encodeURIComponent).join("/")}`;
@@ -58,6 +58,7 @@ export function pullFromAssistant(destRoot: string): void {
         try {
             const pathCol = cursor.getColumnIndexOrThrow("path");
             const sizeCol = cursor.getColumnIndexOrThrow("size");
+            const mtimeCol = cursor.getColumnIndex("mtime");
             while (cursor.moveToNext()) {
                 const rel = cursor.getString(pathCol) as string;
                 if (!isSafeRelativePath(rel)) {
@@ -66,7 +67,7 @@ export function pullFromAssistant(destRoot: string): void {
                 }
                 const slash = rel.indexOf("/");
                 if (slash > 0) folders.add(rel.slice(0, slash));
-                remote.push({ path: rel, size: Number(cursor.getLong(sizeCol)) });
+                remote.push({ path: rel, size: Number(cursor.getLong(sizeCol)), mtime: mtimeCol >= 0 ? Number(cursor.getLong(mtimeCol)) : 0 });
             }
         } finally {
             cursor.close();
@@ -77,14 +78,30 @@ export function pullFromAssistant(destRoot: string): void {
         let fileUtils: any = null;
         let fileUtilsChecked = false;
         const createdDirs = new Set<string>();
+        // 곡 폴더별: 지난번 기록과 이번에 원본과 같아진 파일. 복사에 실패한 파일은 빼 두어 다음 부팅 때 다시 받는다.
+        const oldRecords = new Map<string, SyncRecord | null>();
+        const newRecords = new Map<string, SyncRecord>();
+        const failedFolders = new Set<string>();
+        for (const folder of folders) {
+            oldRecords.set(folder, readRecord(`${destRoot}/${folder}/${MARKER}`));
+            newRecords.set(folder, new Map());
+        }
         let copied = 0;
         let failed = 0;
         const read = Date.now();
 
         for (const f of remote) {
             const destPath = `${destRoot}/${f.path}`;
-            if (regularFileSize(destPath) === f.size) continue;
-            const local = JFile.$new(destPath);
+            const slash = f.path.indexOf("/");
+            const folder = slash > 0 ? f.path.slice(0, slash) : "";
+            const name = f.path.slice(slash + 1);
+            if (!needsCopy(f, regularFileStat(destPath), oldRecords.get(folder)?.get(name))) {
+                newRecords.get(folder)?.set(name, { size: f.size, mtime: f.mtime });
+                continue;
+            }
+            // 임시 파일에 다 받은 뒤 바꿔치기해, 받다가 실패해도 멀쩡한 옛 파일을 잃지 않는다.
+            const partPath = `${destPath}.part`;
+            const local = JFile.$new(partPath);
             try {
                 const parent = local.getParentFile();
                 if (parent) {
@@ -125,37 +142,76 @@ export function pullFromAssistant(destRoot: string): void {
                 } finally {
                     input.close();
                 }
+                const rc = renameFile(partPath, destPath);
+                if (rc !== 0) throw new Error(`rename rc=${rc}`);
+                newRecords.get(folder)?.set(name, { size: f.size, mtime: f.mtime });
                 copied++;
             } catch (e) {
                 failed++;
+                failedFolders.add(folder);
                 try { if (local.exists()) local.delete(); } catch (_) { /* 무시 */ }
                 log({ t: "assistant-sync-error", path: f.path, error: `${e}` });
             }
         }
 
+        let removedFiles = 0;
         for (const folder of folders) {
             const folderPath = `${destRoot}/${folder}`;
             const markerPath = `${folderPath}/${MARKER}`;
-            if (fileExists(markerPath) || !fileExists(folderPath)) continue;
+            if (!fileExists(folderPath)) continue;
+            const oldRecord = oldRecords.get(folder) ?? null;
+            const record = newRecords.get(folder)!;
+            const prefix = `${folder}/`;
+            const remoteNames = new Set(remote.filter(f => f.path.startsWith(prefix)).map(f => f.path.slice(prefix.length)));
+            for (const name of staleFiles(oldRecord, remoteNames)) {
+                // 이름을 바꾼 파일을 아직 못 받았으면 옛 파일이라도 남겨 두고, 기록도 남겨 다음에 다시 지운다.
+                if (failedFolders.has(folder)) {
+                    record.set(name, oldRecord!.get(name)!);
+                    continue;
+                }
+                const stale = JFile.$new(`${folderPath}/${name}`);
+                if (!isSafeRelativePath(name) || !stale.isFile()) continue;
+                if (stale.delete()) {
+                    removedFiles++;
+                    log({ t: "assistant-file-removed", folder, name });
+                } else {
+                    record.set(name, oldRecord!.get(name)!);
+                }
+            }
+            const text = formatSyncRecord(record);
+            if (oldRecord !== null && formatSyncRecord(oldRecord) === text) continue;
             try {
-                JFile.$new(markerPath).createNewFile();
+                File.writeAllText(`${markerPath}.tmp`, text);
+                const rc = renameFile(`${markerPath}.tmp`, markerPath);
+                if (rc !== 0) throw new Error(`rename rc=${rc}`);
             } catch (e) {
                 log({ t: "assistant-marker-error", folder, error: `${e}` });
             }
         }
 
         let removed = 0;
-        for (const entry of listDir(destRoot)) {
+        const mayRemove = canRemoveMissingSongs(remote.length);
+        if (!mayRemove) log({ t: "assistant-sync-empty", note: "빈 목록이라 가져온 곡을 지우지 않음" });
+        for (const entry of mayRemove ? listDir(destRoot) : []) {
             if (!entry.isDir || folders.has(entry.name)) continue;
             if (!fileExists(`${destRoot}/${entry.name}/${MARKER}`)) continue;
             deleteRecursive(JFile.$new(`${destRoot}/${entry.name}`));
             removed++;
         }
         log({
-            t: "assistant-sync", songs: folders.size, files: remote.length, copied, failed, removed,
+            t: "assistant-sync", songs: folders.size, files: remote.length, copied, failed, removed, removedFiles,
             ms: Date.now() - started, queryMs: listed - started, listMs: read - listed
         });
     });
+}
+
+function readRecord(markerPath: string): SyncRecord | null {
+    try {
+        return fileExists(markerPath) ? parseSyncRecord(readText(markerPath)) : null;
+    } catch (e) {
+        log({ t: "assistant-marker-error", path: markerPath, error: `${e}` });
+        return null;
+    }
 }
 
 function deleteRecursive(f: Java.Wrapper): void {

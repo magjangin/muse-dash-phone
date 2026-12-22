@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+Not checked on a phone yet (offline rule tests and build only).
+
+### Fixed
+- **Edited songs with the same file size are copied (`hwa/assistant.ts`, `hwa/assistantRules.ts`)**: The sync compared sizes only. It now also compares the source's modified time, kept per song in `.from_assistant`.
+- **Deleted or renamed files inside a song folder are cleaned up**: Only files the mod copied itself are removed; files you added by hand stay. A name that differs only in letter case is treated as the same file.
+- **An empty list from the assistant app no longer deletes every copied song**: The app returns an empty list also when it cannot read `/MuseDash/hwa`.
+- **A failed copy no longer destroys the old file**: Files are received as `<name>.part` and then renamed.
+- **`mod.log` no longer grows without limit (`log.ts`)**: Over 4 MB it moves to `mod.log.1`.
+
+### Added
+- `mod/test/rules.test.mjs`: 475 checks.
+
 ## v6.8.0-fix9
 
 More logic ported from the PC mod (`muse-dash-test`), checked on a Galaxy S21 (Android 15).

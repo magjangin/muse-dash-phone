@@ -12,6 +12,7 @@
   },
   "devDependencies": {
     "@types/frida-gum": "^19.0.0",
-    "@types/node": "^22.0.0"
+    "@types/node": "^22.0.0",
+    "frida-compile": "^19.1.0"
   }
 }

@@ -235,6 +235,8 @@ eq(sc.ACCOUNT_DATA_LISTS.length + sc.ACCOUNT_STRING_LISTS.length, 9, "PC account
     eq(c.warnings.some(w => w.includes("채널 02")), true, "measure length line warned");
     near(c.notes[0].time, 4, "measure length ignored (4/4)");
     eq(bp.constantBpmOf([]), 120, "no changes → 120");
+    eq(chart(["#BPM 120", "#WAVETABLE x", "#WAV01 a.wav", "#00113:01000100"]).notes.map(n => `${n.rawValue}@${n.time}`).join(), "01@2,01@3", "#WAVETABLE is not a WAV id (cell width stays 2)");
+    eq(chart(["#BPM 120", "#WAV001 a.wav", "#00113:001000001000"]).notes.map(n => `${n.rawValue}@${n.time}`).join(), "001@2,001@3", "3-char WAV ids still use width 3");
 }
 
 // hiddenUnlockText (PC HiddenUnlockTextTests와 같은 입력: 게임 hideMusic에 실제로 나온 조합)

@@ -10,9 +10,11 @@ Not checked on a phone yet (offline rule tests and build only).
 - **An empty list from the assistant app no longer deletes every copied song**: The app returns an empty list also when it cannot read `/MuseDash/hwa`.
 - **A failed copy no longer destroys the old file**: Files are received as `<name>.part` and then renamed.
 - **`mod.log` no longer grows without limit (`log.ts`)**: Over 4 MB it moves to `mod.log.1`.
+- **Headers such as `#WAVETABLE` no longer merge notes (`bms/parser.ts`)**: Any key starting with `WAV` was taken as a sound id, so the cell width became 6. Only 2 and 3 character ids count now, as in the PC mod.
+- **`npm install` now brings `frida-compile`**: `npm run build` failed on a PC without a global `frida-compile`.
 
 ### Added
-- `mod/test/rules.test.mjs`: 475 checks.
+- `mod/test/rules.test.mjs`: 477 checks.
 
 ## v6.8.0-fix9
 

@@ -254,7 +254,8 @@ function detectWavCellWidth(metadata: Map<string, string>): number {
     for (const key of metadata.keys()) {
         if (!key.startsWith("WAV")) continue;
         const raw = key.slice(3);
-        if (raw.length > width && WAV_ID_RE.test(raw)) width = raw.length;
+        // WAV 키는 2·3자리뿐이다. #WAVETABLE 같은 다른 헤더를 키로 보면 셀 폭이 커져 노트가 뭉친다(PC v0.16.7과 같은 규칙).
+        if (raw.length === 3 && WAV_ID_RE.test(raw)) width = 3;
     }
     return width;
 }

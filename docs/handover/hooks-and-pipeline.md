@@ -26,3 +26,8 @@
 - **`mod.log`는 4MB를 넘으면 `mod.log.1`로 넘어간다**(옛 `mod.log.1`은 덮어씀, 합쳐서 약 8MB까지).
 
 실기 확인 순서: ① 채보 숫자 하나만 바꿔 재시작 → `assistant-sync`의 `copied` 1 ② BMS 이름 변경 → `assistant-file-removed` ③ 비서 앱의 모든 파일 접근 권한을 끄고 재시작 → `assistant-sync-empty`, 곡 유지 ④ 변경 없이 재시작 → `copied` 0.
+
+## 4. 2026-12-22 2차 점검 (실기 미확인)
+
+- **BMS 셀 폭:** `#WAVETABLE`처럼 `WAV`로 시작하는 다른 헤더가 있으면 셀 폭이 6이 되어 노트가 뭉쳤다(노트 2개 → 1개, 시간도 어긋남). PC 모드는 v0.16.7에서 고쳤는데 이식본에 빠져 있었다. 2·3자리 키만 본다. 규칙 테스트 477건.
+- **빌드 도구:** `frida-compile`이 `package.json`에 없어 파이썬 `frida-tools`가 깔린 PC에서만 빌드됐다. 개발 의존성에 넣고, 깨끗한 복사본에서 `npm ci` → `npm run build` 결과가 같은 것을 확인했다.
